@@ -209,21 +209,21 @@ Every payslip runs these rules in order:
 
 **Records**, one per state, so you can follow each flow:
 
-| Reference | Employee | State | What to look at |
+| Type | Employee | State | What to look at |
 |---|---|---|---|
-| LOAN/…/00001 | Selam Tesfaye | Disbursed, 15,000 | Custom schedule (2,000 × 2, then 3,000); October installment paid |
-| LOAN/…/00002 | Kebede Mulugeta | Disbursed, 36,000 | 12 × 3,000 |
-| LOAN/…/00003 | Mulu Kassa | Disbursed, 8,000 | Emergency loan; deduction limited, shortfall carried forward |
-| LOAN/…/00004 | Tamrat Bekele | Disbursed, 20,000 | Leaving 30 Nov; exit settlement (payroll + cash) |
-| LOAN/…/00005 | Liya Abate | Approved | Disburse it as Finance (enter the bank reference) |
-| LOAN/…/00006 | Bethlehem Desta | Waiting for the manager | Approve it through manager → HR → Finance |
-| LOAN/…/00007 | Yared Ayalew | Draft | Submit it as the employee |
-| LOAN/…/00008 | Biruk Mengistu | Rejected | Rejection reason recorded |
-| ADV/…/00001 | Rahel Tesfaye | Partially settled | Receipts: one approved, one waiting for review |
-| ADV/…/00002 | Getnet Ayele | **Overdue**, 8,500 open | Blocks new advances; reminders and escalation |
-| ADV/…/00003 | Ibrahim Yusuf | Settled | Receipts + cash returned |
-| ADV/…/00004 | Mohammed Ahmed | Disbursed | Finance-approved payroll recovery, 2 × 1,750 from 25 Nov |
-| ADV/…/00005 | Senait Gebremedhin | Disbursed | Deadline extended to 5 Dec, with the reason in the audit trail |
+| Loan | Selam Tesfaye | Disbursed, 15,000 | Custom schedule (2,000 × 2, then 3,000); October installment paid |
+| Loan | Kebede Mulugeta | Disbursed, 36,000 | 12 × 3,000 |
+| Loan | Mulu Kassa | Disbursed, 8,000 | Emergency loan; deduction limited, shortfall carried forward |
+| Loan | Tamrat Bekele | Disbursed, 20,000 | Leaving 30 Nov; exit settlement (payroll + cash) |
+| Loan | Liya Abate | Approved | Disburse it as Finance (enter the bank reference) |
+| Loan | Bethlehem Desta | Waiting for the manager | Approve it through manager → HR → Finance |
+| Loan | Yared Ayalew | Draft | Submit it as the employee |
+| Loan | Biruk Mengistu | Rejected | Rejection reason recorded |
+| Advance | Rahel Tesfaye | Partially settled | Receipts: one approved, one waiting for review |
+| Advance | Getnet Ayele | **Overdue**, 8,500 open | Blocks new advances; reminders and escalation |
+| Advance | Ibrahim Yusuf | Settled | Receipts + cash returned |
+| Advance | Mohammed Ahmed | Disbursed | Finance-approved payroll recovery, 2 × 1,750 from 25 Nov |
+| Advance | Senait Gebremedhin | Disbursed | Deadline extended to 5 Dec, with the reason in the audit trail |
 
 Accounting: staff loan receivable 128100, advance receivable 128200, write-off expense 643000,
 and the Bank journal. Each disbursement, repayment and settlement posts a journal entry that you can
