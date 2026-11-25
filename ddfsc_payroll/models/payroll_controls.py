@@ -59,6 +59,28 @@ class HrPayslip(models.Model):
         return self.env["ddfsc.nontaxable.allowance.limit"].exempt_amount(
             allowance, basic, self.date_to or self.date_from, self.company_id)
 
+    @api.model
+    def _ddfsc_live_payslips(self, employee_ids, date_from, date_to, exclude_ids=()):
+        """Regular payslips that still count for an overlapping period (not cancelled, refunded or credit notes)."""
+        return self.sudo().search([
+            ("employee_id", "in", list(employee_ids)), ("id", "not in", list(exclude_ids)),
+            ("credit_note", "=", False), ("state", "!=", "cancel"), ("refunded_id", "=", False),
+            ("date_from", "<=", date_to), ("date_to", ">=", date_from),
+        ])
+
+    @api.constrains("employee_id", "date_from", "date_to", "state", "credit_note")
+    def _check_ddfsc_single_payslip_per_period(self):
+        for slip in self:
+            if slip.credit_note or slip.state == "cancel" or slip.refunded_id or not (slip.date_from and slip.date_to):
+                continue
+            other = self._ddfsc_live_payslips(slip.employee_id.ids, slip.date_from, slip.date_to, slip.ids)
+            if other:
+                raise ValidationError(_(
+                    "%(employee)s already has payslip %(other)s for %(start)s – %(end)s. Cancel or refund it "
+                    "before creating another one, so the employee is not paid twice.",
+                    employee=slip.employee_id.name, other=other[:1].number or other[:1].name,
+                    start=other[:1].date_from, end=other[:1].date_to))
+
     def _ddfsc_payroll_allowed(self):
         """Eligible employees, or the final payslip covering an employee's departure."""
         self.ensure_one()
@@ -89,5 +111,10 @@ class HrPayslipEmployees(models.TransientModel):
                     employee.sudo().departure_date and employee.sudo().departure_date >= run.date_start))
             if not allowed:
                 raise UserError(_("None of the selected employees is payroll-eligible for this period."))
+            paid = self.env["hr.payslip"]._ddfsc_live_payslips(
+                allowed.ids, run.date_start, run.date_end).employee_id
+            allowed -= paid
+            if not allowed:
+                raise UserError(_("Every selected employee already has a payslip for this period."))
             self.employee_ids = allowed
         return super().compute_sheet()

@@ -197,11 +197,17 @@ class TestEmployeeLoans(TransactionCase):
         slip = self._confirm(self._payslip(2))
         self._confirm(slip)  # confirming again posts nothing new
         self.assertEqual(len(loan.transaction_ids.filtered(lambda tx: tx.payslip_id)), 1)
-        second = self._payslip(2)  # a second payslip for the same month
-        self.assertFalse(self._input(second).amount, "an installment already deducted is not offered again")
-        stale = self.env["hr.payslip"].create({
+        with self.assertRaises(ValidationError):
+            self._payslip(2)  # a second payslip for the same month is refused outright
+        draft = self.env["hr.payslip"].new({
+            "employee_id": self.employee.id, "contract_id": self.contract.id, "struct_id": self.structure.id,
+            "date_from": date(Y, 2, 1), "date_to": date(Y, 2, 28)})
+        inputs = draft.get_inputs(self.contract, date(Y, 2, 1), date(Y, 2, 28))
+        self.assertFalse(sum(line.get("amount", 0) for line in inputs if line.get("code") == "LOAN_DED"),
+                         "an installment already deducted is not offered again")
+        stale = self.env["hr.payslip"].create({  # a later payslip carrying the already-deducted installment
             "name": "Stale", "employee_id": self.employee.id, "contract_id": self.contract.id,
-            "struct_id": self.structure.id, "date_from": date(Y, 2, 1), "date_to": date(Y, 2, 28),
+            "struct_id": self.structure.id, "date_from": date(Y, 3, 1), "date_to": date(Y, 3, 28),
             "input_line_ids": [(0, 0, {"name": "Loan", "code": "LOAN_DED", "amount": 1000,
                                        "contract_id": self.contract.id,
                                        "loan_installment_ids": [(6, 0, loan.repayment_ids[0].ids)]})],

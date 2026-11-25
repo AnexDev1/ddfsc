@@ -83,3 +83,24 @@ class TestPayrollAccounting(TransactionCase):
         slip.action_ddfsc_post_accounting()
         self.assertEqual(slip.move_id.state, "posted")
         self.assertAlmostEqual(self._balance(slip.move_id, self.payable), -7650.0, 2)
+
+    def test_one_live_payslip_per_employee_and_period(self):
+        from odoo.exceptions import ValidationError
+        first = self._payslip(3)
+        with self.assertRaises(ValidationError):
+            self._payslip(3)
+        # Refunding the first payslip frees the period for a corrected one.
+        first.action_payslip_done()
+        first.refund_sheet()
+        corrected = self._payslip(3)
+        self.assertEqual(corrected.state, "verify")
+
+    def test_batch_generation_skips_employees_already_paid(self):
+        existing = self._payslip(4)
+        run = self.env["hr.payslip.run"].create({"name": "April batch", "date_start": existing.date_from,
+                                                 "date_end": existing.date_to})
+        other = self.env["hr.employee"].create({"name": "Second Accounting Employee"})
+        other.version_id.write({"contract_date_start": date(2026, 1, 1), "wage": 5000.0, "struct_id": self.structure.id})
+        self.env["hr.payslip.employees"].with_context(active_id=run.id).create(
+            {"employee_ids": [(6, 0, [self.employee.id, other.id])]}).compute_sheet()
+        self.assertEqual(run.slip_ids.employee_id, other)
