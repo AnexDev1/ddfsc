@@ -6,6 +6,7 @@ from . import ethiopian_payroll
 from . import allowance
 from . import promotion
 from . import loan
+from . import loan_settlement
 
 from . import time_off
 from . import overtime_rates

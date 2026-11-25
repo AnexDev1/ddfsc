@@ -2,6 +2,7 @@ from collections import defaultdict
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools import float_compare
 
 
 class HrPayslipInput(models.Model):
@@ -14,6 +15,10 @@ class HrPayslipInput(models.Model):
     overtime_ids = fields.Many2many(
         "ddfsc.overtime.request", "ddfsc_overtime_payslip_input_rel", "input_id", "overtime_id",
         string="Approved Overtime", readonly=True,
+    )
+    loan_installment_ids = fields.Many2many(
+        "ddfsc.loan.repayment", "ddfsc_installment_payslip_input_rel", "input_id", "installment_id",
+        string="Loan / Advance Installments", readonly=True,
     )
 
 
@@ -96,24 +101,129 @@ class HrPayslip(models.Model):
 
     def action_payslip_done(self):
         result = super().action_payslip_done()
-        Repayment = self.env["ddfsc.loan.repayment"]
-        for payslip in self:
-            repayments = payslip.input_line_ids.component_ids.mapped("loan_repayment_id").filtered(
-                lambda repayment: repayment.state == "scheduled"
-            )
-            if repayments:
-                repayments.write({
-                    "state": "paid", "paid_payslip_id": payslip.id,
-                    "paid_date": payslip.date_to or fields.Date.context_today(payslip),
-                })
-                closed_loans = repayments.mapped("loan_id").filtered(
-                    lambda loan: loan.state == "disbursed" and not loan.repayment_ids.filtered(
-                        lambda line: line.state != "paid"
-                    )
-                )
-                if closed_loans:
-                    closed_loans.action_close_settled()
+        self.filtered(lambda payslip: not payslip.credit_note)._ddfsc_post_loan_deductions()
         return result
+
+    def refund_sheet(self):
+        transactions = self._ddfsc_loan_transactions()
+        result = super().refund_sheet()
+        for payslip in self:
+            transactions.filtered(lambda tx: tx.payslip_id == payslip)._reverse(
+                payslip.refunded_id.date_to or fields.Date.context_today(payslip),
+                payslip.refunded_id.number or self.env._("Payslip reversal"))
+        return result
+
+    def action_payslip_cancel(self):
+        transactions = self.filtered(lambda payslip: payslip.state == "done")._ddfsc_loan_transactions()
+        result = super().action_payslip_cancel()
+        for payslip in self:
+            transactions.filtered(lambda tx: tx.payslip_id == payslip)._reverse(
+                fields.Date.context_today(payslip), self.env._("Cancelled %s") % (payslip.number or payslip.name))
+        return result
+
+    def _ddfsc_loan_transactions(self):
+        return self.env["ddfsc.loan.transaction"].sudo().search([
+            ("payslip_id", "in", self.ids), ("reversed", "=", False), ("reversal_of_id", "=", False),
+        ])
+
+    # ------------------------------------------------------------------ loans and advances
+    def _ddfsc_due_installments(self, date_to):
+        self.ensure_one()
+        return self.env["ddfsc.loan.repayment"].sudo().search([
+            ("employee_id", "=", self.employee_id.id), ("company_id", "=", self.company_id.id),
+            ("state", "in", ("scheduled", "partial", "overdue")), ("due_date", "<=", date_to),
+            ("loan_id.state", "in", ("disbursed", "partially_settled", "overdue")),
+        ]).filtered(lambda line: line.remaining_amount > 0).sorted(
+            lambda line: (line.due_date, line.loan_id.id, line.sequence))
+
+    def _ddfsc_plan_loan_deductions(self, installments, basic):
+        """Amount to deduct per installment, within each category's payroll limit.
+
+        Final-payroll recoveries of an approved exit settlement were limited when
+        they were approved, so they are not limited again here.
+        """
+        plan, used_by_category, left_by_loan = {}, {}, {}
+        for line in installments:
+            loan = line.loan_id
+            left_by_loan.setdefault(loan.id, loan.outstanding_balance)
+            amount = min(line.remaining_amount, left_by_loan[loan.id])
+            if not line.exit_settlement_id:
+                category = loan.loan_type_id
+                cap = loan.currency_id.round(basic * category.maximum_net_deduction_percent / 100.0)
+                amount = min(amount, cap - used_by_category.get(category.id, 0.0))
+                if amount > 0:
+                    used_by_category[category.id] = used_by_category.get(category.id, 0.0) + amount
+            if amount > 0:
+                plan[line] = amount
+                left_by_loan[loan.id] -= amount
+        return plan
+
+    def _ddfsc_loan_input_lines(self, contract, date_to):
+        installments = self._ddfsc_due_installments(date_to)
+        if not installments:
+            return []
+        plan = self._ddfsc_plan_loan_deductions(installments, self.get_effective_basic_salary(contract))
+        lines = []
+        for code, label, kind in (("LOAN_DED", self.env._("Loan repayment"), "employee_loan"),
+                                  ("ADV_REC", self.env._("Advance recovery"), "purchase_advance")):
+            chosen = {line: amount for line, amount in plan.items() if line.loan_id.transaction_type == kind}
+            if not chosen:
+                continue
+            refs = {}
+            for line in chosen:
+                refs.setdefault(line.loan_id.name, []).append("#%s" % line.sequence)
+            lines.append({
+                "name": "%s: %s" % (label, ", ".join("%s %s" % (ref, " ".join(numbers))
+                                                     for ref, numbers in refs.items())),
+                "code": code, "amount": sum(chosen.values()), "contract_id": contract.id,
+                "loan_installment_ids": [(6, 0, [line.id for line in chosen])],
+            })
+        return lines
+
+    def _ddfsc_post_loan_deductions(self):
+        """Turn the confirmed payslip's loan inputs into ledger transactions, once."""
+        Transaction = self.env["ddfsc.loan.transaction"].sudo()
+        for payslip in self:
+            date = payslip.date_to or fields.Date.context_today(payslip)
+            reference = payslip.number or payslip.name
+            rounding = payslip.company_id.currency_id.rounding
+            for input_line in payslip.input_line_ids.filtered("loan_installment_ids"):
+                installments = input_line.loan_installment_ids.sudo().sorted(
+                    lambda line: (line.due_date, line.loan_id.id, line.sequence))
+                if Transaction.search_count([
+                    ("payslip_id", "=", payslip.id), ("installment_id", "in", installments.ids),
+                    ("reversed", "=", False), ("reversal_of_id", "=", False),
+                ]):
+                    continue  # already posted: confirming again must not deduct twice
+                left = input_line.amount
+                plan = payslip._ddfsc_plan_loan_deductions(
+                    installments.filtered(lambda line: line.remaining_amount > 0),
+                    payslip.get_effective_basic_salary(payslip.contract_id))
+                for line in installments:
+                    part = min(left, plan.get(line, 0.0))
+                    if part > 0:
+                        payslip._ddfsc_post_installment(line, part, date, reference)
+                        left -= part
+                for line in installments:  # an amount raised by hand on the payslip
+                    line.invalidate_recordset(["remaining_amount"])
+                    part = min(left, line.remaining_amount, line.loan_id.outstanding_balance)
+                    if part > 0:
+                        payslip._ddfsc_post_installment(line, part, date, reference)
+                        left -= part
+                if float_compare(left, 0.0, precision_rounding=rounding) > 0:
+                    raise UserError(self.env._(
+                        "%(payslip)s deducts %(amount).2f more than is due on %(loans)s. The installments may "
+                        "already have been deducted on another payslip; recompute this payslip.",
+                        payslip=reference, amount=left, loans=", ".join(installments.loan_id.mapped("name"))))
+                installments.invalidate_recordset(["paid_amount", "remaining_amount"])
+                installments.filtered(lambda line: line.state not in ("paid", "cancelled")
+                                      and line.remaining_amount > 0)._carry_forward_shortfall(date)
+
+    def _ddfsc_post_installment(self, installment, amount, date, reference):
+        ledger = "payroll_repayment" if installment.loan_id.transaction_type == "employee_loan" \
+            else "payroll_recovery"
+        installment.loan_id.sudo()._post_transaction(
+            ledger, amount, date, reference, installment_id=installment.id, payslip_id=self.id)
 
     @api.model
     def get_inputs(self, contracts, date_from, date_to):
@@ -139,6 +249,12 @@ class HrPayslip(models.Model):
             grouped[component.code]["ids"].append(component.id)
             grouped[component.code]["type"] = component.component_type_id
         contract = contracts[:1]
+        for loan_values in (self._ddfsc_loan_input_lines(contract, date_to) if contract else []):
+            existing = next((line for line in result if line.get("code") == loan_values["code"]), None)
+            if existing:
+                existing.update(loan_values)
+            else:
+                result.append(loan_values)
         for code, values in grouped.items():
             vals = {
                 "name": values["type"].name, "code": code, "amount": values["amount"],
