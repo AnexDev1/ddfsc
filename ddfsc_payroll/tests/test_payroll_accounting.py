@@ -1,0 +1,81 @@
+"""A confirmed payslip posts a balanced salary entry to the configured accounts."""
+from datetime import date
+
+from odoo.tests.common import TransactionCase, tagged
+
+
+@tagged("post_install", "-at_install")
+class TestPayrollAccounting(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.company = cls.env.company
+        Account = cls.env["account.account"]
+
+        def account(code, name, kind):
+            return Account.create({"code": code, "name": name, "account_type": kind})
+
+        cls.expense = account("TPA610", "Test salary expense", "expense")
+        cls.er_expense = account("TPA611", "Test employer pension expense", "expense")
+        cls.payable = account("TPA220", "Test salary payable", "liability_current")
+        cls.paye = account("TPA221", "Test PAYE payable", "liability_current")
+        cls.pension = account("TPA222", "Test pension payable", "liability_current")
+        cls.other = account("TPA223", "Test other deductions", "liability_current")
+        cls.journal = cls.env["account.journal"].create({"name": "Test Salaries", "code": "TSAL", "type": "general"})
+        cls.structure = cls.env.ref("ddfsc_payroll.structure_ethiopian_monthly")
+        cls.employee = cls.env["hr.employee"].create({"name": "Accounting Test Employee"})
+        cls.employee.version_id.write({"contract_date_start": date(2026, 1, 1), "wage": 10000.0,
+                                       "struct_id": cls.structure.id})
+
+    def _configure(self):
+        settings = self.env["res.config.settings"].create({
+            "ddfsc_payroll_journal_id": self.journal.id,
+            "ddfsc_salary_expense_account_id": self.expense.id,
+            "ddfsc_employer_pension_expense_account_id": self.er_expense.id,
+            "ddfsc_salary_payable_account_id": self.payable.id,
+            "ddfsc_income_tax_payable_account_id": self.paye.id,
+            "ddfsc_pension_payable_account_id": self.pension.id,
+            "ddfsc_other_deduction_account_id": self.other.id,
+        })
+        settings.execute()
+
+    def _payslip(self, month):
+        slip = self.env["hr.payslip"].create({
+            "employee_id": self.employee.id, "contract_id": self.employee.version_id.id,
+            "struct_id": self.structure.id, "date_from": date(2027, month, 1), "date_to": date(2027, month, 28),
+            "journal_id": self.journal.id,
+        })
+        inputs = slip.get_inputs(self.employee.version_id, slip.date_from, slip.date_to)
+        slip.write({"input_line_ids": [(0, 0, line) for line in inputs]})
+        slip.compute_sheet()
+        return slip
+
+    def _balance(self, move, account):
+        lines = move.line_ids.filtered(lambda line: line.account_id == account)
+        return sum(lines.mapped("debit")) - sum(lines.mapped("credit"))
+
+    def test_confirmed_payslip_posts_balanced_salary_entry(self):
+        self._configure()
+        slip = self._payslip(1)
+        slip.action_payslip_done()
+        move = slip.move_id
+        self.assertEqual(move.state, "posted")
+        self.assertEqual(move.journal_id, self.journal)
+        self.assertAlmostEqual(sum(move.line_ids.mapped("debit")), sum(move.line_ids.mapped("credit")), 2)
+        self.assertAlmostEqual(self._balance(move, self.expense), 10000.0, 2)   # basic salary
+        self.assertAlmostEqual(self._balance(move, self.er_expense), 1100.0, 2)  # employer pension 11%
+        self.assertAlmostEqual(self._balance(move, self.pension), -1800.0, 2)   # 7% + 11%
+        self.assertAlmostEqual(self._balance(move, self.paye), -1650.0, 2)     # 10,000 x 25% - 850
+        self.assertAlmostEqual(self._balance(move, self.payable), -7650.0, 2)  # net pay
+        self.assertFalse(move.line_ids.filtered(lambda line: "Adjustment" in (line.name or "")))
+
+    def test_payslip_confirmed_before_setup_can_be_posted_later(self):
+        rules = self.structure.rule_ids
+        rules.write({"account_debit": False, "account_credit": False})
+        slip = self._payslip(2)
+        slip.action_payslip_done()
+        self.assertFalse(slip.move_id)
+        self._configure()
+        slip.action_ddfsc_post_accounting()
+        self.assertEqual(slip.move_id.state, "posted")
+        self.assertAlmostEqual(self._balance(slip.move_id, self.payable), -7650.0, 2)
