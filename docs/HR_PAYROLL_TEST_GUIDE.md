@@ -229,11 +229,41 @@ Accounting: staff loan receivable 128100, advance receivable 128200, write-off e
 and the Bank journal. Each disbursement, repayment and settlement posts a journal entry that you can
 open from the loan's ledger tab.
 
-## 10. Suggested end-to-end test order
+## 10. Payroll accounting
+
+When a payslip is confirmed, it posts a journal entry to the **Salaries** journal.
+The accounts are set in Payroll → Configuration → Settings → **Payroll Accounting**. Saving that screen writes them onto the salary rules.
+
+| Payslip line | Account | Side |
+|---|---|---|
+| Basic, allowances, overtime, shift | 630000 Salary Expenses | Dr |
+| Employer pension 11 % | 631000 Employer Pension Contribution | Dr |
+| Employee pension 7 % and employer pension 11 % | 231200 Pension Contribution Payable (POESSA) | Cr |
+| Income tax | 231100 Employment Income Tax Payable (PAYE) | Cr |
+| Loan repayment / advance recovery | The loan category's receivable (128100 / 128200), with the employee as partner | Cr |
+| Other deductions | 630000 (reduces the cost) | Cr |
+| Net pay | 230000 Salary Payable (cleared when salaries are paid by bank) | Cr |
+
+**October 2026** posted 45 entries:
+
+| | Amount (ETB) |
+|---|---|
+| Salary expense | 1,090,840.34 |
+| Employer pension | 104,902.11 |
+| PAYE | 278,137.40 |
+| Pension payable | 171,658.00 |
+| Loans recovered | 8,760.00 |
+| **Net salaries payable** | **737,187.05** |
+
+Each payslip shows its entry in the *Accounting Entry* field.
+
+**Payslips confirmed before the accounts were set** have no entry. Select them in the payslip list, then choose Action → **Post to Accounting**. This also works on a closed batch; only the journal-entry link is written.
+
+## 11. Suggested end-to-end test order
 
 1. Sign in as `selam.op` and request a purchase advance. Approve it as her manager, HR and Finance, then disburse it.
 2. Upload a receipt as Selam. Approve it as Finance and watch the balance go down.
 3. As `hirut.hr`, approve the pending leave requests and overtime, and the pending bonus.
 4. As `mekdes.payroll`, recompute the November batch. As `yonas.finance`, confirm, validate and close it.
-5. Check the Loan Balances report and the journal entries.
+5. Check the Loan Balances report, and the payslip journal entries in Accounting → Salaries journal.
 6. Complete Tamrat Bekele's exit settlement. Check that his final pay recovers his loan only up to the limit, with the rest collected in cash.
