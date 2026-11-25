@@ -226,6 +226,24 @@ class HrPayslip(models.Model):
             ledger, amount, date, reference, installment_id=installment.id, payslip_id=self.id)
 
     @api.model
+    def get_payslip_vals(self, date_from, date_to, employee_id=False, contract_id=False, struct_id=False):
+        """Batch generation calls this on an empty recordset, so get_inputs had no
+        employee or structure: allowances, overtime and loan deductions were missing
+        from batch payslips. Rebuild the inputs on an unsaved payslip."""
+        result = super().get_payslip_vals(date_from, date_to, employee_id=employee_id,
+                                          contract_id=contract_id, struct_id=struct_id)
+        values = result.get("value", {})
+        if not self and employee_id and values.get("struct_id") and values.get("contract_id"):
+            employee = self.env["hr.employee"].browse(employee_id)
+            draft = self.new({
+                "employee_id": employee.id, "struct_id": values["struct_id"], "contract_id": values["contract_id"],
+                "date_from": date_from, "date_to": date_to, "company_id": employee.company_id.id,
+            })
+            values["input_line_ids"] = draft.get_inputs(
+                self.env["hr.version"].browse(values["contract_id"]), date_from, date_to)
+        return result
+
+    @api.model
     def get_inputs(self, contracts, date_from, date_to):
         result = super().get_inputs(contracts, date_from, date_to)
         if not contracts or not self.employee_id or not self._ddfsc_payroll_allowed():
@@ -239,7 +257,7 @@ class HrPayslip(models.Model):
         if one_off:
             used_ids = set(self.env["hr.payslip.input"].search([
                 ("component_ids", "in", one_off.ids), ("payslip_id.state", "=", "done"),
-                ("payslip_id.id", "!=", self.id or 0),
+                ("payslip_id.id", "!=", self._origin.id or 0),
             ]).mapped("component_ids").ids)
             components = components.filtered(lambda component: component.id not in used_ids)
 
@@ -271,7 +289,7 @@ class HrPayslip(models.Model):
         ])
         used_overtime = self.env["hr.payslip.input"].search([
             ("overtime_ids", "in", approved_overtime.ids), ("payslip_id.state", "=", "done"),
-            ("payslip_id.id", "!=", self.id or 0),
+            ("payslip_id.id", "!=", self._origin.id or 0),
         ]).mapped("overtime_ids")
         approved_overtime -= used_overtime
         if approved_overtime:

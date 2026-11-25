@@ -74,6 +74,35 @@ class EthiopianTaxBand(models.Model):
         missing = rules - structure.rule_ids
         if missing:
             structure.write({"rule_ids": [(4, rule.id) for rule in missing]})
+        self._upgrade_stale_rule_code()
+
+    # Rules first installed by an early version are marked "no update", so later
+    # fixes never reached those databases. Replace a rule's formula only while it
+    # is still exactly an old shipped formula: a formula Finance edited is kept.
+    _RULE_CODE_UPGRADES = {
+        "rule_basic_salary": (
+            "result = payslip.get_period_basic_salary(contract)",
+            ("result = contract.wage", "result = payslip.get_effective_basic_salary(contract)")),
+        "rule_gross_tax_base": (
+            "result = categories.BASIC + categories.ALW + categories.PENALW",
+            ("result = categories.BASIC + categories.ALW",)),
+        "rule_employee_pension": (
+            "result = -payslip.get_ethiopian_pension(categories.BASIC + categories.PENALW)['employee']",
+            ("result = -payslip.get_ethiopian_pension(categories.BASIC)['employee']",)),
+        "rule_employer_pension": (
+            "result = payslip.get_ethiopian_pension(categories.BASIC + categories.PENALW)['employer']",
+            ("result = payslip.get_ethiopian_pension(categories.BASIC)['employer']",)),
+        "rule_net_pay": (
+            "result = categories.GROSS + categories.NONTAX + categories.DED",
+            ("result = categories.GROSS + categories.DED",)),
+    }
+
+    @api.model
+    def _upgrade_stale_rule_code(self):
+        for xmlid, (current, old_versions) in self._RULE_CODE_UPGRADES.items():
+            rule = self.env.ref("ddfsc_payroll.%s" % xmlid, raise_if_not_found=False)
+            if rule and (rule.amount_python_compute or "").strip() in old_versions:
+                rule.amount_python_compute = current
 
 
 class EthiopianPensionConfig(models.Model):

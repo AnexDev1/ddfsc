@@ -229,6 +229,7 @@ class DdfscLoanSettlement(models.Model):
             reference = record.reference or record.name
             if record.settlement_type == "payroll_recovery":
                 record._create_recovery_installments()
+                loan._refresh_state()
             elif loan.transaction_type == "employee_loan":
                 ledger = "writeoff" if record.settlement_type == "writeoff" else "direct_repayment"
                 loan._allocate(ledger, record.amount, record.date, reference, settlement_id=record.id)

@@ -204,3 +204,12 @@ class TestPayrollComponents(TransactionCase):
         current_payslip = self._payslip(date.today().month)
         self.assertEqual(historical_payslip.get_effective_basic_salary(self.contract), 5000)
         self.assertEqual(current_payslip.get_effective_basic_salary(self.contract), 6000)
+
+    def test_stale_shipped_rule_formula_is_upgraded_but_finance_edits_are_kept(self):
+        net = self.env.ref("ddfsc_payroll.rule_net_pay")
+        basic = self.env.ref("ddfsc_payroll.rule_basic_salary")
+        net.amount_python_compute = "result = categories.GROSS + categories.DED"  # an old shipped formula
+        basic.amount_python_compute = "result = contract.wage * 1.0"  # a local Finance edit
+        self.env["ddfsc.ethiopian.tax.band"].ensure_salary_rule_templates()
+        self.assertEqual(net.amount_python_compute, "result = categories.GROSS + categories.NONTAX + categories.DED")
+        self.assertEqual(basic.amount_python_compute, "result = contract.wage * 1.0")

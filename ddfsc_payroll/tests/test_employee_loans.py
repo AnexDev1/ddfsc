@@ -453,3 +453,25 @@ class TestEmployeeLoans(TransactionCase):
             mine.action_finance_approve()
         self.assertFalse(self.env["ddfsc.loan.transaction"].with_user(self.other_user).search([
             ("loan_id", "=", own.id)]))
+
+    # ------------------------------------------------------------------ batch generation and recovery plans
+    def test_el19_batch_generated_payslip_carries_loan_inputs(self):
+        """The batch wizard builds payslips from an empty recordset; the loan input must still appear."""
+        self._active_loan(amount=3000, months=3)
+        values = self.env["hr.payslip"].get_payslip_vals(
+            date(Y, 2, 1), date(Y, 2, 28), self.employee.id, contract_id=False)["value"]  # as the wizard calls it
+        amounts = {line.get("code"): line.get("amount") for line in values.get("input_line_ids", [])
+                   if isinstance(line, dict)}
+        self.assertEqual(amounts.get("LOAN_DED"), 1000)
+
+    def test_el20_approved_recovery_plan_is_not_overdue(self):
+        """An advance past its deadline is not overdue while an approved payroll recovery covers the balance."""
+        advance = self._advance(1000, when=date(2026, 1, 5))
+        advance._refresh_state()
+        self.assertEqual(advance.state, "overdue")
+        settlement = self.env["ddfsc.loan.settlement"].create({
+            "loan_id": advance.id, "settlement_type": "payroll_recovery", "amount": 1000,
+            "recovery_start_date": date(Y, 2, 1), "recovery_months": 2})
+        settlement.action_submit()
+        settlement.action_approve()
+        self.assertNotEqual(advance.state, "overdue")

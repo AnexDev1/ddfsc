@@ -573,7 +573,12 @@ class DdfscEmployeeLoan(models.Model):
                 else:
                     state = "closed" if loan.transaction_type == "employee_loan" else "settled"
             elif loan.transaction_type == "purchase_advance":
-                if loan.settlement_deadline and loan.settlement_deadline < today:
+                # A Finance-approved payroll recovery covering the balance is a settlement plan, not a default.
+                planned = sum(loan.repayment_ids.filtered(
+                    lambda line: line.kind == "recovery" and line.state in ("scheduled", "partial", "overdue")
+                ).mapped("remaining_amount"))
+                covered = float_compare(planned, loan.outstanding_balance, precision_rounding=rounding) >= 0
+                if loan.settlement_deadline and loan.settlement_deadline < today and not covered:
                     state = "overdue"
                 elif loan.repaid_amount:
                     state = "partially_settled"
@@ -866,8 +871,8 @@ class DdfscLoanTransaction(models.Model):
             elif tx.ledger_type in ("direct_repayment", "cash_return"):
                 debit, credit = cash, receivable
             elif tx.ledger_type == "expense_settlement":
-                debit = self.env["account.account"].browse(expense_account) if isinstance(expense_account, int) \
-                    else (expense_account or category.expense_account_id)
+                debit = self.env["account.account"].browse(expense_account) if expense_account \
+                    else category.expense_account_id
                 credit = receivable
             else:  # writeoff
                 debit, credit = category.writeoff_account_id, receivable
