@@ -786,6 +786,28 @@ extension.action_approve()
 env["ddfsc.employee.loan"]._cron_overdue_and_reminders()
 log("loans", [(l.name, l.employee_id.name, l.state, l.outstanding_balance) for l in Loan.search([])])
 
+# ---------------------------------------------------------------------------- payroll accounting
+Account = env["account.account"]
+
+
+def gl(code, name, kind):
+    return Account.search([("code", "=", code)], limit=1) or Account.create(
+        {"code": code, "name": name, "account_type": kind})
+
+
+salary_journal = env["account.journal"].search([("code", "=", "SAL"), ("company_id", "=", company.id)], limit=1) \
+    or env["account.journal"].create({"name": "Salaries", "code": "SAL", "type": "general", "company_id": company.id})
+env["res.config.settings"].create({
+    "ddfsc_payroll_journal_id": salary_journal.id,
+    "ddfsc_salary_expense_account_id": gl("630000", "Salary Expenses", "expense").id,
+    "ddfsc_employer_pension_expense_account_id": gl("631000", "Employer Pension Contribution (11%)", "expense").id,
+    "ddfsc_salary_payable_account_id": gl("230000", "Salary Payable", "liability_current").id,
+    "ddfsc_income_tax_payable_account_id": gl("231100", "Employment Income Tax Payable (PAYE)", "liability_current").id,
+    "ddfsc_pension_payable_account_id": gl("231200", "Pension Contribution Payable (POESSA)", "liability_current").id,
+    "ddfsc_other_deduction_account_id": gl("630000", "Salary Expenses", "expense").id,
+}).execute()
+log("payroll accounting", salary_journal.name)
+
 # ---------------------------------------------------------------------------- payroll runs
 Run = env["hr.payslip.run"]
 

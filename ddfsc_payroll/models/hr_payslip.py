@@ -315,7 +315,10 @@ class HrPayslip(models.Model):
         return result
 
     def write(self, vals):
-        if any(payslip.payslip_run_id.state == "close" for payslip in self):
+        # Posting a confirmed payslip to accounting later only links its journal entry.
+        accounting_only = self.env.context.get("ddfsc_post_accounting") and set(vals) <= {
+            "journal_id", "move_id", "date", "state"} and vals.get("state", "done") == "done"
+        if not accounting_only and any(payslip.payslip_run_id.state == "close" for payslip in self):
             raise UserError(self.env._("Payslips in a closed payroll batch are locked. Reopen the batch with a documented reason before changing them."))
         return super().write(vals)
 

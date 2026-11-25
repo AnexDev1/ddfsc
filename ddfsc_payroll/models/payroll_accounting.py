@@ -184,9 +184,12 @@ class HrPayslip(models.Model):
         if unset:
             raise UserError(self.env._(
                 "Set the payroll accounts first: Payroll → Configuration → Settings → Payroll Accounting."))
-        for slip in slips:
+        for slip in slips.with_context(without_compute_sheet=True, ddfsc_post_accounting=True):
+            journal = slip.company_id.ddfsc_payroll_journal_id
+            if journal and slip.journal_id != journal:
+                slip.journal_id = journal
             # Confirming again is safe: loan deductions are posted once per payslip.
-            slip.with_context(without_compute_sheet=True).action_payslip_done()
+            slip.action_payslip_done()
         return True
 
     @api.model

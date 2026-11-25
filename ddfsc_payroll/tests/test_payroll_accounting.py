@@ -75,6 +75,10 @@ class TestPayrollAccounting(TransactionCase):
         slip = self._payslip(2)
         slip.action_payslip_done()
         self.assertFalse(slip.move_id)
+        run = self.env["hr.payslip.run"].create({"name": "Closed test batch", "date_start": slip.date_from,
+                                                 "date_end": slip.date_to})
+        slip.payslip_run_id = run
+        run.write({"state": "close"})
         self._configure()
         slip.action_ddfsc_post_accounting()
         self.assertEqual(slip.move_id.state, "posted")
