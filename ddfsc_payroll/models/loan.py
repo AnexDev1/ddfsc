@@ -132,8 +132,7 @@ class DdfscEmployeeLoan(models.Model):
 
     name = fields.Char(string="Reference", readonly=True, copy=False, default=lambda self: _("New"))
     transaction_type = fields.Selection(TRANSACTION_TYPES, required=True, default="employee_loan", tracking=True)
-    employee_id = fields.Many2one("hr.employee", required=True, ondelete="restrict", tracking=True,
-                                  default=lambda self: self.env.user.employee_id)
+    employee_id = fields.Many2one("hr.employee", required=True, ondelete="restrict", tracking=True)
     department_id = fields.Many2one(related="employee_id.department_id", store=True)
     loan_type_id = fields.Many2one(
         "ddfsc.loan.type", string="Category", required=True, ondelete="restrict",
@@ -240,29 +239,24 @@ class DdfscEmployeeLoan(models.Model):
     # ------------------------------------------------------------------ ORM
     @api.model_create_multi
     def create(self, vals_list):
+        if not self._is_officer():
+            raise AccessError(_("Loans and advances are recorded by HR or Payroll. Please contact HR."))
         for vals in vals_list:
             if vals.get("name", _("New")) == _("New"):
                 code = "ddfsc.purchase.advance" if vals.get("transaction_type") == "purchase_advance" \
                     else "ddfsc.employee.loan"
                 vals["name"] = self.env["ir.sequence"].next_by_code(code) or _("New")
-        loans = super().create(vals_list)
-        loans._check_self_service_access()
-        return loans
+        return super().create(vals_list)
 
-    # Fields an employee may fill on their own draft request (self-service).
-    _SELF_SERVICE_FIELDS = {"employee_id", "transaction_type", "loan_type_id", "amount", "term_months", "purpose",
-                            "requested_date", "purchase_date", "return_date", "company_id", "repayment_method",
-                            "message_follower_ids", "activity_ids", "message_ids"}
+    # Employees only follow and comment on their own loans; HR or Payroll records and changes them.
+    _CHATTER_FIELDS = {"message_follower_ids", "activity_ids", "message_ids"}
 
     def write(self, vals):
-        if not self._is_officer():
-            if set(vals) - self._SELF_SERVICE_FIELDS or self.filtered(lambda loan: loan.state != "draft"):
-                raise AccessError(_("Only HR, Payroll or Finance can change a request after it is submitted."))
+        if not self._is_officer() and set(vals) - self._CHATTER_FIELDS:
+            raise AccessError(_("Only HR, Payroll or Finance can change loans and advances."))
         result = super().write(vals)
         if "return_date" in vals or "purchase_date" in vals:
             self.filtered(lambda loan: not loan.settlement_deadline)._set_settlement_deadline()
-        if not self._is_officer():
-            self._check_self_service_access()
         return result
 
     @api.ondelete(at_uninstall=False)
@@ -273,13 +267,6 @@ class DdfscEmployeeLoan(models.Model):
     def _is_officer(self):
         user = self.env.user
         return self.env.su or user.has_group("hr.group_hr_user") or user.has_group("payroll.group_payroll_user")
-
-    def _check_self_service_access(self):
-        if self._is_officer():
-            return
-        for loan in self:
-            if loan.employee_id.user_id != self.env.user:
-                raise AccessError(_("You can only request loans and advances for yourself."))
 
     def _check_blocked_by_overdue(self):
         for loan in self.filtered(lambda record: record.transaction_type == "purchase_advance"):
@@ -387,6 +374,8 @@ class DdfscEmployeeLoan(models.Model):
         return steps[steps.index(current) + 1] if current in steps[:-1] else "approved"
 
     def action_submit(self):
+        if not self._is_officer():
+            raise AccessError(_("HR or Payroll submits loans and advances for approval."))
         for loan in self:
             if loan.state != "draft":
                 raise UserError(_("Only a draft request can be submitted."))
@@ -449,8 +438,8 @@ class DdfscEmployeeLoan(models.Model):
         for loan in self:
             if loan.state not in ("draft", "submitted", "manager", "hr", "approved"):
                 raise UserError(_("Only a request that has not been disbursed can be cancelled."))
-            if not self._is_officer() and (loan.employee_id.user_id != self.env.user or loan.state == "approved"):
-                raise AccessError(_("You can only withdraw your own request before it is approved."))
+            if not self._is_officer():
+                raise AccessError(_("Only HR or Payroll can cancel a loan or advance."))
             loan.sudo().state = "cancelled"
         return True
 
@@ -458,8 +447,8 @@ class DdfscEmployeeLoan(models.Model):
         for loan in self:
             if loan.state not in ("rejected", "cancelled"):
                 raise UserError(_("Only rejected or cancelled requests can be reset to draft."))
-            if not self._is_officer() and loan.employee_id.user_id != self.env.user:
-                raise AccessError(_("You can only reopen your own request."))
+            if not self._is_officer():
+                raise AccessError(_("Only HR or Payroll can reopen a loan or advance."))
             loan.sudo().state = "draft"
         return True
 

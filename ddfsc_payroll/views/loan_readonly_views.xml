@@ -52,6 +52,33 @@
         <field name="arch" type="xml"><xpath expr="/form" position="attributes"><attribute name="create">0</attribute></xpath></field>
     </record>
 
+    <!-- Employees view their own loans; HR or Payroll records them. -->
+    <record id="loan_list_my" model="ir.ui.view">
+        <field name="name">ddfsc.employee.loan.list.my</field>
+        <field name="model">ddfsc.employee.loan</field>
+        <field name="inherit_id" ref="loan_list"/>
+        <field name="mode">primary</field>
+        <field name="priority">95</field>
+        <field name="arch" type="xml"><xpath expr="/list" position="attributes">
+            <attribute name="create">0</attribute><attribute name="delete">0</attribute></xpath></field>
+    </record>
+    <record id="loan_form_my" model="ir.ui.view">
+        <field name="name">ddfsc.employee.loan.form.my</field>
+        <field name="model">ddfsc.employee.loan</field>
+        <field name="inherit_id" ref="loan_form"/>
+        <field name="mode">primary</field>
+        <field name="priority">95</field>
+        <field name="arch" type="xml"><xpath expr="/form" position="attributes">
+            <attribute name="create">0</attribute><attribute name="edit">0</attribute><attribute name="delete">0</attribute></xpath></field>
+    </record>
+    <record id="loan_my_action" model="ir.actions.act_window">
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No loans or advances yet</p>
+            <p>To ask for a loan or purchase advance, contact HR. HR records it here and you can follow its approval and repayments.</p></field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'sequence': 1, 'view_mode': 'list', 'view_id': ref('loan_list_my')}),
+            (0, 0, {'sequence': 2, 'view_mode': 'form', 'view_id': ref('loan_form_my')})]"/>
+    </record>
+
     <record id="loan_overdue_action" model="ir.actions.act_window">
         <field name="view_ids" eval="[(5, 0, 0),
             (0, 0, {'sequence': 1, 'view_mode': 'list', 'view_id': ref('loan_list_no_create')}),

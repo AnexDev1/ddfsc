@@ -21,7 +21,7 @@ access_loan_hr,Loan HR,model_ddfsc_employee_loan,hr.group_hr_user,1,1,1,0
 access_loan_manager,Loan manager,model_ddfsc_employee_loan,payroll.group_payroll_manager,1,1,1,1
 access_loan_repayment_manager,Loan repayment manager,model_ddfsc_loan_repayment,payroll.group_payroll_manager,1,1,1,1
 access_loan_type_user,Loan type employee,model_ddfsc_loan_type,base.group_user,1,0,0,0
-access_loan_employee,Loan employee self-service,model_ddfsc_employee_loan,base.group_user,1,1,1,0
+access_loan_employee,Loan employee read-only,model_ddfsc_employee_loan,base.group_user,1,1,0,0
 access_loan_payroll_user,Loan payroll user,model_ddfsc_employee_loan,payroll.group_payroll_user,1,1,1,0
 access_loan_repayment_employee,Loan installment employee,model_ddfsc_loan_repayment,base.group_user,1,0,0,0
 access_loan_repayment_hr,Loan installment HR,model_ddfsc_loan_repayment,hr.group_hr_user,1,1,1,0

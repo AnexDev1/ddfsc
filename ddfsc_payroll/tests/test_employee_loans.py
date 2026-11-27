@@ -446,17 +446,22 @@ class TestEmployeeLoans(TransactionCase):
         self.assertEqual(Loan.search([]), own)
         with self.assertRaises(AccessError):
             other.with_user(self.employee_user).read(["amount"])
+        # Employees do not request loans themselves: HR or Payroll records them.
         with self.assertRaises(AccessError):
-            Loan.create({"employee_id": self.other_employee.id, "transaction_type": "employee_loan",
-                         "loan_type_id": self.loan_type.id, "amount": 100, "purpose": "Not mine"})
-        mine = Loan.create({"employee_id": self.employee.id, "transaction_type": "employee_loan",
-                            "loan_type_id": self.loan_type.id, "amount": 100, "term_months": 1,
-                            "purpose": "Self-service"})
-        mine.action_submit()
+            Loan.create({"employee_id": self.employee.id, "transaction_type": "employee_loan",
+                         "loan_type_id": self.loan_type.id, "amount": 100, "term_months": 1,
+                         "purpose": "Self-service"})
+        for action in ("action_submit", "action_cancel", "action_finance_approve"):
+            with self.assertRaises(AccessError):
+                getattr(own, action)()
         with self.assertRaises(AccessError):
-            mine.write({"amount": 200})
-        with self.assertRaises(AccessError):
-            mine.action_finance_approve()
+            own.write({"amount": 200})
+        recorded = self.env["ddfsc.employee.loan"].with_user(self.finance_1).create({
+            "employee_id": self.employee.id, "transaction_type": "employee_loan",
+            "loan_type_id": self.loan_type.id, "amount": 100, "term_months": 1, "purpose": "Recorded by HR"})
+        recorded.action_submit()
+        self.assertEqual(recorded.employee_id, self.employee)
+        self.assertIn(recorded, Loan.search([]))
         self.assertFalse(self.env["ddfsc.loan.transaction"].with_user(self.other_user).search([
             ("loan_id", "=", own.id)]))
 

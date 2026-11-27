@@ -1,6 +1,6 @@
 {
     "name": "DDFSC Payroll Components",
-    "version": "19.0.2.2.0",
+    "version": "19.0.2.3.0",
     "summary": "Payroll components, employee loans and purchase advances",
     "category": "Payroll",
     "license": "LGPL-3",
