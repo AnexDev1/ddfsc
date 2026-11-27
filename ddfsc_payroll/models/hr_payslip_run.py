@@ -132,6 +132,33 @@ class HrPayslipRun(models.Model):
             batch.write({"ddfsc_approved_by": self.env.user.id, "ddfsc_approved_on": fields.Datetime.now()})
         return True
 
+    def action_confirm_payslips(self):
+        """Confirm every calculated payslip of an approved batch in one step."""
+        if not self.env.user.has_group("payroll.group_payroll_manager"):
+            raise UserError(_("Only a Payroll Manager can confirm the payslips of a batch."))
+        for batch in self:
+            if batch.state != "draft":
+                raise UserError(_("%(batch)s is closed; its payslips are already final.", batch=batch.name))
+            if not batch.ddfsc_approved_by:
+                raise UserError(_("Validate and approve the batch before confirming its payslips."))
+            if batch.slip_ids.filtered(lambda payslip: payslip.state == "draft"):
+                raise UserError(_("Some payslips are still draft. Calculate them first."))
+        slips = self.slip_ids.filtered(lambda payslip: payslip.state == "verify")
+        if not slips:
+            raise UserError(_("There are no calculated payslips waiting for confirmation."))
+        slips.action_payslip_done()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("Payslips confirmed"),
+                "message": _("%(count)s payslip(s) confirmed. You can now close the batch.", count=len(slips)),
+                "type": "success",
+                "sticky": False,
+                "next": {"type": "ir.actions.client", "tag": "soft_reload"},
+            },
+        }
+
     def close_payslip_run(self):
         for batch in self:
             if not batch.ddfsc_approved_by:

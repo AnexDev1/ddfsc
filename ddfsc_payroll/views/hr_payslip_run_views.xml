@@ -13,6 +13,10 @@
                 <button name="action_approve_batch" type="object" string="Approve Batch"
                         invisible="state != 'draft' or ddfsc_validation_state != 'passed' or ddfsc_approved_by"
                         class="oe_highlight" groups="payroll.group_payroll_manager"/>
+                <button name="action_confirm_payslips" type="object" string="Confirm Payslips"
+                        invisible="state != 'draft' or not ddfsc_approved_by or not ddfsc_waiting_count"
+                        class="oe_highlight" groups="payroll.group_payroll_manager"
+                        confirm="Confirm every calculated payslip in this batch? Confirmed payslips post to accounting and can only be corrected by a refund."/>
                 <button name="draft_payslip_run" type="object" string="Reopen Batch"
                         invisible="state != 'close'" class="btn-secondary" groups="payroll.group_payroll_manager"/>
             </xpath>

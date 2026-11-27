@@ -1,0 +1,407 @@
+<title>DDFSC Payroll Demo Playbook</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a reading column with a sticky section index on wide screens; the demo script is a step-through player. */
+:root{
+  --bg:#f6f7f4; --surface:#ffffff; --sunk:#eceee8; --fg:#1d2420; --muted:#5b665f; --line:#d6dad2;
+  --accent:#1f6f54; --accent-soft:#dcefe6; --wheat:#b7791f; --wheat-soft:#f6ead2;
+  --good:#1f7a4a; --warn:#a15c00; --bad:#b0362b; --bad-soft:#f7dfdc;
+  --display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141917; --surface:#1b211e; --sunk:#222a26; --fg:#e6ebe7; --muted:#9aa69f; --line:#323c37;
+  --accent:#5cc79c; --accent-soft:#1e3a2f; --wheat:#e0a948; --wheat-soft:#3a2f1a;
+  --good:#5cc79c; --warn:#e7a54a; --bad:#ef7a6e; --bad-soft:#3b2220; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --surface:#1b211e; --sunk:#222a26; --fg:#e6ebe7; --muted:#9aa69f; --line:#323c37;
+  --accent:#5cc79c; --accent-soft:#1e3a2f; --wheat:#e0a948; --wheat-soft:#3a2f1a;
+  --good:#5cc79c; --warn:#e7a54a; --bad:#ef7a6e; --bad-soft:#3b2220; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15.5px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:220px minmax(0,1fr);gap:40px}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)} nav.toc{display:none}}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 24px);align-self:start;padding-top:40px;font-size:13.5px}
+nav.toc a{display:block;color:var(--muted);text-decoration:none;padding:4px 0 4px 10px;border-left:2px solid var(--line)}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--accent);border-left-color:var(--accent);outline:none}
+main{min-width:0}
+header.top{padding:40px 0 8px}
+.eyebrow{font:600 12px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--wheat)}
+h1{font:700 clamp(30px,4.5vw,44px)/1.1 var(--display);margin:10px 0 12px;text-wrap:balance}
+h2{font:600 26px/1.2 var(--display);margin:56px 0 12px;text-wrap:balance;scroll-margin-top:24px}
+h3{font:600 18px/1.3 var(--display);margin:28px 0 8px}
+p,li{max-width:68ch}
+.lede{font-size:17.5px;color:var(--muted);max-width:62ch}
+a{color:var(--accent)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+.num{font-variant-numeric:tabular-nums;font-family:var(--mono)}
+.note{background:var(--wheat-soft);border-radius:10px;padding:14px 16px;margin:16px 0;max-width:72ch}
+.note b{color:var(--wheat)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.chip{font-size:12.5px;padding:3px 10px;border-radius:99px;background:var(--sunk);color:var(--muted)}
+/* flow */
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:18px 0;counter-reset:f}
+.flow div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;position:relative}
+.flow div::before{counter-increment:f;content:counter(f);font:600 12px var(--mono);color:var(--accent);display:block;margin-bottom:4px}
+.flow b{font-family:var(--display);font-size:15.5px;display:block}
+.flow span{font-size:13.5px;color:var(--muted)}
+.flow .once{border-style:dashed}
+.flow .once::after{content:"set up once";position:absolute;top:12px;right:12px;font-size:11px;color:var(--wheat);letter-spacing:.04em;text-transform:uppercase}
+/* payslip */
+.slipgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin:18px 0}
+@media (max-width:720px){.slipgrid{grid-template-columns:minmax(0,1fr)}}
+.slip{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;font-size:14px}
+.slip h4{font:600 13px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.slip table{width:100%;border-collapse:collapse}
+.slip td{padding:4px 0;vertical-align:top}
+.slip td:last-child{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:10px}
+.slip td small{display:block;color:var(--muted);font-size:12px}
+.slip tr.tot td{border-top:1px solid var(--line);font-weight:600;padding-top:8px}
+.slip tr.big td{font-size:16px;color:var(--accent)}
+.neg{color:var(--bad)}
+/* tables */
+.tbl{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.tbl table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+.tbl th{text-align:left;font:600 12px var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--sunk);padding:10px 12px}
+.tbl td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+.tbl tr.grp td{background:var(--sunk);font:600 13px var(--display);color:var(--fg);padding:8px 12px}
+.pill{display:inline-block;font:600 12px var(--body);padding:2px 9px;border-radius:99px;white-space:nowrap}
+.p-yes{background:var(--accent-soft);color:var(--accent)}
+.p-no{background:var(--bad-soft);color:var(--bad)}
+.p-rare{background:var(--wheat-soft);color:var(--wheat)}
+/* glossary */
+dl.gloss{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:8px 20px;margin:14px 0}
+dl.gloss dt{font-weight:600;font-family:var(--display)}
+dl.gloss dd{margin:0;color:var(--fg)}
+@media (max-width:560px){dl.gloss{grid-template-columns:minmax(0,1fr)} dl.gloss dd{margin-bottom:8px}}
+/* player */
+.player{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin:18px 0;display:grid;grid-template-columns:240px minmax(0,1fr)}
+@media (max-width:760px){.player{grid-template-columns:minmax(0,1fr)} .steps{max-height:180px}}
+.steps{border-right:1px solid var(--line);max-height:620px;overflow-y:auto;padding:8px}
+@media (max-width:760px){.steps{border-right:0;border-bottom:1px solid var(--line)}}
+.steps button{all:unset;display:block;width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;font-size:13.5px;cursor:pointer;color:var(--muted)}
+.steps button .ph{font:600 10.5px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--wheat);display:block}
+.steps button[aria-current="true"]{background:var(--accent-soft);color:var(--fg)}
+.steps button:focus-visible{outline:2px solid var(--accent)}
+.stage{padding:22px 24px;min-width:0}
+.stage .meta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px;color:var(--muted)}
+.stage h3{margin:8px 0 14px;font-size:22px}
+.blk{margin:0 0 14px}
+.blk .lbl{font:600 11.5px var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.blk.say{background:var(--accent-soft);border-radius:10px;padding:12px 14px}
+.blk.say .lbl{color:var(--accent)}
+.blk.say p{font-size:15.5px;margin:0}
+.blk ol{margin:0;padding-left:20px}
+.blk li{margin:3px 0}
+.path{font-family:var(--mono);font-size:13px;background:var(--sunk);padding:2px 7px;border-radius:6px}
+.ctrl{display:flex;gap:10px;margin-top:18px;align-items:center}
+.btn{font:600 14px var(--body);padding:9px 16px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn:disabled{opacity:.4;cursor:default}
+.prog{flex:1;height:4px;background:var(--sunk);border-radius:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+@media (prefers-reduced-motion:reduce){.prog i{transition:none}}
+/* qa */
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:8px 0;max-width:80ch}
+summary{cursor:pointer;font-weight:600}
+details p{margin:8px 0 0}
+.check li{list-style:none;margin-left:-20px}
+.check li::before{content:"☐ ";color:var(--accent)}
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="Sections">
+  <a href="#basics">Payroll in plain words</a>
+  <a href="#example">One payslip, line by line</a>
+  <a href="#flow">The monthly flow</a>
+  <a href="#people">Who does what</a>
+  <a href="#pages">Every page &amp; the New button</a>
+  <a href="#demo">Demo script</a>
+  <a href="#questions">Questions you'll get</a>
+  <a href="#trouble">If something goes wrong</a>
+  <a href="#before">Before you start</a>
+  <a href="#words">Word list</a>
+</nav>
+
+<main>
+<header class="top">
+  <div class="eyebrow">Diredawa Food Complex · Odoo 19 Payroll</div>
+  <h1>Payroll demo playbook</h1>
+  <p class="lede">Everything you need to explain and demo the HR &amp; Payroll system with confidence, written for someone who has never run payroll. Read the first three sections once, then follow the demo script click by click.</p>
+  <div class="chips"><span class="chip">≈ 25 min read</span><span class="chip">≈ 30 min demo</span><span class="chip">Uses the local demo database (45 employees)</span></div>
+</header>
+
+<h2 id="basics">Payroll in plain words</h2>
+<p>Payroll answers one question every month: <b>how much does each employee take home, and where does the rest of the money go?</b></p>
+<p>Start with what the employee <b>earned</b>: their basic salary plus extras such as allowances, overtime and a shift bonus. That total is <b>gross pay</b>. From it the company must hold back money that belongs to someone else:</p>
+<ul>
+  <li><b>Income tax (PAYE)</b> goes to the tax office. Ethiopia taxes monthly salary in bands: the first 2,000 ETB is tax-free, and higher amounts are taxed at 15% up to 35%.</li>
+  <li><b>Employee pension, 7%</b>, goes to the pension agency (POESSA).</li>
+  <li><b>Loan repayments and other approved deductions</b> go back to the company.</li>
+</ul>
+<p>What remains is <b>net pay</b>, the amount the bank transfers to the employee. On top of that the company pays <b>employer pension, 11%</b>, out of its own pocket. It is a cost to the company and is never taken from the employee.</p>
+<div class="note"><b>The sentence to remember:</b> Earnings minus deductions equals net pay. The system works out every line from rules, so nobody types amounts onto a payslip.</div>
+<p>Why the "New" button rarely matters: a payslip is a <b>result</b>. Its numbers come from the employee's contract, approved allowances, approved overtime, approved leave and loan installments. If a number is wrong, you fix the <b>source</b> (for example the allowance) and press <i>Compute Sheet</i> again. You never edit the payslip itself.</p>
+
+<h2 id="example">One payslip, line by line</h2>
+<p>Use <b>Selam Tesfaye</b>, Pasta Machine Operator, October 2026, in the demo. She has a little of everything: overtime, shift pay, a non-taxed allowance and a loan.</p>
+<div class="slipgrid">
+  <div class="slip">
+    <h4>What Selam sees · payslip</h4>
+    <table>
+      <tr><td>Basic salary<small>from her contract</small></td><td>9,500.00</td></tr>
+      <tr><td>Overtime<small>3.5 h × (9,500 ÷ 208) × 1.5, approved in Attendance</small></td><td>239.78</td></tr>
+      <tr><td>Shift differential<small>production staff allowance policy</small></td><td>800.00</td></tr>
+      <tr class="tot"><td>Gross (taxable)</td><td>10,539.78</td></tr>
+      <tr><td>Employee pension 7%<small>7% × 9,500</small></td><td class="neg">−665.00</td></tr>
+      <tr><td>Income tax (PAYE)<small>10,539.78 × 30% − 1,350</small></td><td class="neg">−1,811.93</td></tr>
+      <tr><td>Loan installment<small>from her staff loan schedule</small></td><td class="neg">−2,000.00</td></tr>
+      <tr><td>Transport allowance<small>not taxed, added after tax</small></td><td>+1,200.00</td></tr>
+      <tr class="tot big"><td>Net pay (to her bank)</td><td>7,262.85</td></tr>
+    </table>
+  </div>
+  <div class="slip">
+    <h4>What accounting sees · journal entry</h4>
+    <table>
+      <tr><td>Dr Salary expense<small>9,500 + 239.78 + 800 + 1,200</small></td><td>11,739.78</td></tr>
+      <tr><td>Dr Employer pension expense<small>11% × 9,500, a company cost</small></td><td>1,045.00</td></tr>
+      <tr class="tot"><td>Total cost to the company</td><td>12,784.78</td></tr>
+      <tr><td>Cr Pension payable<small>665 + 1,045, owed to POESSA</small></td><td>1,710.00</td></tr>
+      <tr><td>Cr Income tax payable<small>owed to the tax office</small></td><td>1,811.93</td></tr>
+      <tr><td>Cr Staff loan receivable<small>her loan balance goes down</small></td><td>2,000.00</td></tr>
+      <tr><td>Cr Salary payable<small>owed to Selam until the bank pays</small></td><td>7,262.85</td></tr>
+      <tr class="tot"><td>Both sides</td><td>12,784.78</td></tr>
+    </table>
+  </div>
+</div>
+<p><b>How to read the tax line:</b> Selam's gross is 10,539.78, which falls in the 10,000–14,000 band (30%, deduction 1,350). The "deduction" is a shortcut that gives the same answer as taxing each band separately.</p>
+<div class="tbl"><table>
+  <tr><th>Monthly taxable income (ETB)</th><th>Rate</th><th>Quick deduction</th></tr>
+  <tr><td class="num">0 – 2,000</td><td>0%</td><td class="num">0</td></tr>
+  <tr><td class="num">2,001 – 4,000</td><td>15%</td><td class="num">300</td></tr>
+  <tr><td class="num">4,001 – 7,000</td><td>20%</td><td class="num">500</td></tr>
+  <tr><td class="num">7,001 – 10,000</td><td>25%</td><td class="num">850</td></tr>
+  <tr><td class="num">10,001 – 14,000</td><td>30%</td><td class="num">1,350</td></tr>
+  <tr><td class="num">Over 14,000</td><td>35%</td><td class="num">2,050</td></tr>
+</table></div>
+
+<h2 id="flow">The monthly flow</h2>
+<p>The first three boxes are set up once and changed only when the law or company policy changes. Boxes 4 to 9 repeat every month.</p>
+<div class="flow">
+  <div class="once"><b>Rules &amp; rates</b><span>Tax bands, pension 7%/11%, overtime 1.5×, salary rules</span></div>
+  <div class="once"><b>Policies</b><span>Allowance policies, loan categories, job grades, salary bands, accounts</span></div>
+  <div class="once"><b>Employees</b><span>Contract, wage, grade, bank account, working schedule</span></div>
+  <div><b>Monthly inputs</b><span>Approve leave, overtime, allowances, bonuses, loans and salary changes</span></div>
+  <div><b>Create the batch</b><span>"Salary November 2026"; generate one payslip per employee</span></div>
+  <div><b>Calculate &amp; review</b><span>Compute every slip, then spot-check a few</span></div>
+  <div><b>Validate &amp; approve</b><span>System checks the batch; Finance Manager approves</span></div>
+  <div><b>Confirm &amp; close</b><span>Each slip posts to accounting, loan installments are marked paid, then the batch is locked</span></div>
+  <div><b>Pay &amp; report</b><span>Bank pays salary payable; tax and pension are paid to the authorities</span></div>
+</div>
+<div class="note"><b>Why the order matters:</b> anything approved <i>after</i> a slip is computed is missing from it. If you approve something late, open the slip (or the batch) and calculate again. Once a slip is confirmed it is final. To correct it, use <i>Refund</i> and make a new one.</div>
+
+<h2 id="people">Who does what</h2>
+<p>Each person sees only what their job needs, and approvals pass from one person to the next. In the demo you switch users to show this. The test logins and their password are in <code>docs/HR_PAYROLL_TEST_GUIDE.md</code>, section 1.</p>
+<div class="tbl"><table>
+  <tr><th>Login</th><th>Person &amp; role</th><th>What you show with it</th></tr>
+  <tr><td><code>selam.op</code></td><td>Selam Tesfaye, machine operator (employee)</td><td>Self-service: her own payslips, <i>My Loans &amp; Advances</i>, leave requests. She cannot see anyone else.</td></tr>
+  <tr><td><code>pasta.op</code></td><td>Hanna Mesfin, shift supervisor (manager)</td><td>First approval for her team's loans and leave</td></tr>
+  <tr><td><code>hirut.hr</code></td><td>Hirut Wolde, HR Manager</td><td>Employees, leave, overtime, allowances, HR approval of loans</td></tr>
+  <tr><td><code>mekdes.payroll</code></td><td>Mekdes Haile, payroll accountant</td><td>Prepares batches and computes payslips</td></tr>
+  <tr><td><code>yonas.finance</code></td><td>Yonas Tadesse, Finance Manager</td><td>Approves batches, gives Finance approval on loans, disburses, writes off</td></tr>
+</table></div>
+
+<h2 id="pages">Every page &amp; the New button</h2>
+<p>Here is every page under <b>Payroll</b>, what it is, where its data comes from, and whether people should press <b>New</b> on it. <span class="pill p-no">Not needed</span> means the records are made somewhere else (by a button or by the system), so New there only invites mistakes.</p>
+<div class="tbl"><table>
+  <tr><th>Page (menu)</th><th>What it is</th><th>Where records come from</th><th>New?</th></tr>
+  <tr class="grp"><td colspan="4">Main menu: the monthly work</td></tr>
+  <tr><td>Employee Payslips</td><td>Every payslip, one per employee per month</td><td>Made by <i>Generate Payslips</i> inside a batch</td><td><span class="pill p-rare">Rarely</span><br><small>Only an off-cycle slip, e.g. final pay for someone leaving. The system blocks a second slip for the same month.</small></td></tr>
+  <tr><td>Payslips Batches</td><td>One batch per month ("Salary November 2026")</td><td>You create it</td><td><span class="pill p-yes">Yes</span><br><small>This is where each month starts.</small></td></tr>
+  <tr><td>Promotion &amp; Compensation</td><td>Requests to change grade or salary, with approvals</td><td>HR creates a request</td><td><span class="pill p-yes">Yes</span></td></tr>
+  <tr><td>Employee Allowances</td><td>Request to give one employee an allowance or bonus (housing, bonus…)</td><td>HR creates a request; after Finance approves, it creates the Employee Component automatically</td><td><span class="pill p-yes">Yes</span></td></tr>
+  <tr><td>Employee Components</td><td>What actually goes onto payslips: approved allowances and one-off deductions</td><td>Mostly <b>automatic</b> from approved allowances</td><td><span class="pill p-rare">Rarely</span><br><small>Only for a direct deduction or correction, e.g. a lost-uniform charge.</small></td></tr>
+  <tr class="grp"><td colspan="4">Loans &amp; Advances</td></tr>
+  <tr><td>Loans &amp; Advances</td><td>All loan and advance requests and their approvals</td><td>The employee (or HR) creates a request</td><td><span class="pill p-yes">Yes</span></td></tr>
+  <tr><td>Overdue &amp; Outstanding</td><td>The same loans, filtered to those still owed</td><td>A <b>view</b>: nothing is created here</td><td><span class="pill p-no">Not needed</span></td></tr>
+  <tr><td>Advance Receipts</td><td>Finance's queue of receipts to review</td><td>Added in the advance itself, on its <i>Receipts</i> tab</td><td><span class="pill p-no">Not needed</span></td></tr>
+  <tr><td>Settlements &amp; Write-offs</td><td>Cash repayments, refunds and write-offs</td><td>The <i>Record Settlement</i> button on a loan</td><td><span class="pill p-no">Not needed</span></td></tr>
+  <tr><td>Exit Settlements</td><td>What a leaving employee still owes, and how it's recovered</td><td>HR creates one when someone leaves; the system loads the balances and also reminds HR</td><td><span class="pill p-yes">Yes</span></td></tr>
+  <tr><td>Loan Balances</td><td>Report of every loan's balance</td><td>A <b>report</b>, calculated</td><td><span class="pill p-no">Not needed</span></td></tr>
+  <tr class="grp"><td colspan="4">Configuration: set up once</td></tr>
+  <tr><td>Settings</td><td>Payroll options and the Payroll Accounting accounts</td><td>One settings page</td><td><small>No New; just Save</small></td></tr>
+  <tr><td>Salary Structures, Salary Rules, Salary Rule Categories, Contribution Registers</td><td>The "formula engine" behind every payslip</td><td>Installed with the module</td><td><span class="pill p-rare">Admins only</span><br><small>Don't touch these in the demo.</small></td></tr>
+  <tr><td>Income Tax Bands, Pension Configuration, Overtime Pay Rates, Tax-exempt Allowance Limits</td><td>Legal rates with an effective date</td><td>Installed with the module</td><td><span class="pill p-rare">When law changes</span><br><small>Add a new line with a new start date; never edit history.</small></td></tr>
+  <tr><td>Allowance Policies, Component Types, Loan &amp; Advance Categories, Job Grades, Salary Bands</td><td>Company policies</td><td>Finance/HR create them</td><td><span class="pill p-yes">Yes</span><br><small>At setup, or when policy changes.</small></td></tr>
+</table></div>
+<p><b>Inside forms</b>, the payslip's <i>Salary Computation</i>, <i>Worked Days</i> and <i>Inputs</i> lines and the loan's <i>Transactions</i> tab are all filled by the system. A loan's <i>Installments</i> come from <i>Propose Equal Installments</i>, or you type them in for a custom plan.</p>
+<div class="note"><b>If someone asks "why is there a New button here?":</b> "That button comes from the standard Odoo screen. In our process these records are created by the workflow, and we can hide it on the view-only pages." Hiding it on the four "Not needed" pages is a small change if you want it before the demo.</div>
+
+<h2 id="demo">Demo script</h2>
+<p>Step through it with <b>Next</b>, or use the left/right arrow keys. Each step tells you where to click, what to say, and what the audience should notice. Practise it once tonight.</p>
+
+<div class="player" id="player">
+  <div class="steps" id="steps" role="tablist" aria-label="Demo steps"></div>
+  <div class="stage" id="stage" aria-live="polite"></div>
+</div>
+
+<h2 id="questions">Questions you'll get</h2>
+<details><summary>Where does the salary come from?</summary><p>From the employee's contract (Employees → employee → contract/salary). When a promotion is applied, the new salary takes effect from its effective date, and older months keep the old salary. Hanna Mesfin is the example: October at 24,000, November at 29,000.</p></details>
+<details><summary>What if someone joins or leaves mid-month, or takes unpaid leave?</summary><p>Basic salary is paid only for the working days covered. Ermias joined on 15 Oct and is paid 15 of 27 days. Meseret took 3 unpaid days and gets 24 of 27. Paid leave such as annual, sick and maternity does not reduce pay.</p></details>
+<details><summary>Can someone change a payslip by hand?</summary><p>No. Amounts come from rules and approved inputs. To change a slip, fix the input and recompute. Once confirmed, the only correction is a <i>Refund</i>, and the refund itself is posted to accounting.</p></details>
+<details><summary>Can the same person be paid twice in one month?</summary><p>No. The system blocks a second live payslip for the same employee and period, and <i>Generate Payslips</i> skips anyone who already has one.</p></details>
+<details><summary>What if a loan installment is bigger than the person can afford?</summary><p>Each loan category caps deductions at a share of net pay (20% for emergency loans, 30% for staff loans). The rest carries forward. Mulu Kassa's October slip deducted only 1,760 of 2,000.</p></details>
+<details><summary>What happens to a loan when someone leaves?</summary><p>The system flags the open balance and reminds HR. An Exit Settlement recovers it from the final pay, up to one third of wages (Labour Proclamation 1156/2019, Art. 59); anything more needs a written override reason. The rest is collected in cash or written off with a second approver.</p></details>
+<details><summary>Does it post to accounting automatically?</summary><p>Yes. Confirming a payslip creates its journal entry in the Salaries journal: salary expense, tax payable, pension payable, loan receivable and salary payable. Loan disbursements and repayments post their own entries too.</p></details>
+<details><summary>Is the tax table hard-coded?</summary><p>No. Bands, pension rates, overtime multiplier and tax-free limits are configuration records with start dates. When the law changes, Finance adds new lines dated from the change; past payslips stay as they were.</p></details>
+<details><summary>Does it pay the bank?</summary><p>Not directly. It produces net pay per employee and the salary payable total, which Finance pays by bank transfer. A bank payment file is a possible next phase. Say that honestly if asked.</p></details>
+
+<h2 id="trouble">If something goes wrong</h2>
+<div class="tbl"><table>
+  <tr><th>You see</th><th>It means</th><th>Do this</th></tr>
+  <tr><td>"Validate the payroll batch successfully before approving it"</td><td>Approve was pressed before Validate</td><td>Press <i>Validate Batch</i> first</td></tr>
+  <tr><td>"All payslips must be confirmed before closing the batch"</td><td>Some slips are still "Waiting"</td><td>Confirm the remaining slips, or show the closed October batch instead</td></tr>
+  <tr><td>"… already has a payslip for this period"</td><td>The duplicate-payslip guard is working</td><td>Say "this is the protection against paying someone twice"</td></tr>
+  <tr><td>A change you approved isn't on the slip</td><td>The slip was computed before the approval</td><td>Open the slip → <i>Compute Sheet</i></td></tr>
+  <tr><td>A button is missing</td><td>You're signed in as someone without that permission</td><td>Switch to the right login (see <a href="#people">Who does what</a>). This is itself a good point to make.</td></tr>
+  <tr><td>"No receivable account is set"</td><td>A loan category has no accounting account</td><td>Payroll → Configuration → Loan &amp; Advance Categories → set the receivable</td></tr>
+</table></div>
+
+<h2 id="before">Before you start</h2>
+<ul class="check">
+  <li>Use the <b>local</b> demo database, never the live server.</li>
+  <li>Take a database backup tonight so you can reset after rehearsing.</li>
+  <li>Open five browser windows: one normal and four private, signed in as <code>yonas.finance</code>, <code>hirut.hr</code>, <code>pasta.op</code> and <code>selam.op</code>. Switching windows is faster than signing out and in.</li>
+  <li>Rehearse once tonight from step 1 to the end. Restore the backup afterwards so the demo starts clean.</li>
+  <li>Keep this page open on a second screen or your phone.</li>
+</ul>
+
+<h2 id="words">Word list</h2>
+<dl class="gloss">
+  <dt>Gross pay</dt><dd>Everything earned before deductions (taxable part).</dd>
+  <dt>Net pay</dt><dd>What the employee actually receives in the bank.</dd>
+  <dt>PAYE</dt><dd>"Pay As You Earn", the employment income tax withheld by the employer.</dd>
+  <dt>POESSA</dt><dd>Private Organizations Employees' Social Security Agency. It receives the 7% + 11% pension.</dd>
+  <dt>Allowance</dt><dd>An extra payment on top of salary (housing, transport, responsibility). Some are taxed, some are not.</dd>
+  <dt>Component</dt><dd>An approved allowance or deduction attached to one employee, which the payslip picks up.</dd>
+  <dt>Salary rule</dt><dd>One formula on the payslip, e.g. "pension = 7% of basic". The structure is the ordered list of rules.</dd>
+  <dt>Batch</dt><dd>All payslips of one month, processed together.</dd>
+  <dt>Compute</dt><dd>Run the rules and fill in the payslip lines.</dd>
+  <dt>Confirm</dt><dd>Make a payslip final: posts it to accounting and marks loan installments paid.</dd>
+  <dt>Refund</dt><dd>The reverse of a confirmed payslip, used to correct mistakes.</dd>
+  <dt>Disburse</dt><dd>Pay out a loan or advance to the employee.</dd>
+  <dt>Purchase advance</dt><dd>Money given to staff to buy something for the company. They settle it with receipts or by returning the cash.</dd>
+  <dt>Write-off</dt><dd>Accept that a balance won't be recovered; needs a reason and a second approver.</dd>
+  <dt>Journal entry</dt><dd>The accounting record. Debits equal credits.</dd>
+  <dt>Receivable / Payable</dt><dd>Money owed <i>to</i> the company / money the company owes.</dd>
+</dl>
+</main>
+</div>
+
+<script>
+const S=[
+ {ph:"Opening",t:"Set the scene",who:"yonas.finance",where:"Payroll app home",
+  click:["Open the Payroll app so the menu is visible."],
+  say:"This is DDFSC's HR and payroll system. We'll follow one month's salary from setup to accounting, using a realistic Dire Dawa workforce of 45 employees.",
+  see:"The menu: Payslips, Batches, Allowances, Components, Loans, Configuration."},
+ {ph:"Setup",t:"Legal rates are configuration",who:"yonas.finance",where:"Payroll → Configuration → Income Tax Bands",
+  click:["Open Income Tax Bands.","Then Pension Configuration (7% / 11%).","Then Overtime Pay Rates (1.5×, 208 hours)."],
+  say:"Ethiopian tax bands, pension rates and overtime rates are configuration with start dates. When the law changes, Finance adds a new line, and past months are not affected.",
+  see:"Six tax bands from 0% to 35%. Nothing is hard-coded."},
+ {ph:"Setup",t:"Company policies",who:"yonas.finance",where:"Payroll → Configuration → Allowance Policies, then Loan & Advance Categories",
+  click:["Open Allowance Policies: transport 1,200, housing 15% capped at 10,000, responsibility, shift.","Open Loan & Advance Categories: Staff Loan, Emergency Loan, Purchase Advance."],
+  say:"Policies say who is entitled to what. Loan categories set the limits, such as maximum amount, term and how much of net pay can be deducted.",
+  see:"Each category has its own limits and accounting account."},
+ {ph:"Setup",t:"Accounting link",who:"yonas.finance",where:"Payroll → Configuration → Settings → Payroll Accounting",
+  click:["Scroll to the Payroll Accounting block."],
+  say:"Finance chooses the accounts once: salary expense, tax payable, pension payable and salary payable. From then on every confirmed payslip posts its own journal entry.",
+  see:"Salaries journal plus six accounts."},
+ {ph:"Employee",t:"The employee record",who:"hirut.hr",where:"Employees → Selam Tesfaye",
+  click:["Open Selam's employee form.","Show her job, department, manager, grade and bank account.","Open the Payroll Components tab."],
+  say:"Everything a payslip needs starts here: salary on the contract, working schedule, grade and her approved components. HR maintains this; payroll only reads it.",
+  see:"Basic 9,500, Production Shift schedule, components such as transport and shift pay."},
+ {ph:"Inputs",t:"Approve an allowance (bonus)",who:"hirut.hr → yonas.finance",where:"Payroll → Employee Allowances",
+  click:["Open the pending performance bonus for Nardos Bekele.","Approve it through each step (HR, then Finance as yonas.finance).","Point to the smart button that opens the Employee Component it created."],
+  say:"Allowances need approval before they reach payroll. Once Finance approves, the system creates the payroll component automatically. Nobody types it twice.",
+  see:"Status moves step by step; the component appears by itself."},
+ {ph:"Inputs",t:"Approve overtime and leave",who:"hirut.hr",where:"Attendances → Overtime Review, then Time Off",
+  click:["Approve Mulu Kassa's 2 hours of overtime on 10 Nov.","In Time Off, open a pending request (Bethlehem Desta, annual leave) and approve it."],
+  say:"Overtime only pays when approved, at 1.5× the hourly rate. Unpaid leave reduces basic pay automatically; paid leave does not.",
+  see:"Approved items will flow into the next calculation."},
+ {ph:"Payroll",t:"Open the month's batch",who:"mekdes.payroll",where:"Payroll → Payslips Batches → Salary November 2026",
+  click:["Open the November batch.","Show Batch Progress: Draft / Waiting / Done counts.","(Optional) Show Generate Payslips: it creates one slip per selected employee and skips anyone already paid."],
+  say:"Each month starts with a batch. Generate Payslips creates one payslip per employee. The system refuses to create a second one for the same month.",
+  see:"About 50 payslips in 'Waiting' state."},
+ {ph:"Payroll",t:"Recalculate after the approvals",who:"mekdes.payroll",where:"November batch → Calculate Draft Payslips, or open a slip → Compute Sheet",
+  click:["Open Nardos's slip → Compute Sheet. Her bonus now appears.","Open Mulu's slip → Compute Sheet. Her overtime now appears."],
+  say:"Because we approved new items, we recalculate. The payslip pulls everything again from the sources. Nobody edits amounts by hand.",
+  see:"New lines appear and net pay changes."},
+ {ph:"Payroll",t:"Read one payslip",who:"mekdes.payroll",where:"Open any slip, or the October slip of Selam Tesfaye",
+  click:["Show the Salary Computation lines from top to bottom.","Open the DDFSC Payroll Summary tab: earnings, deductions, employer cost."],
+  say:"Basic, overtime, shift, then pension 7%, income tax and her loan installment, and the non-taxed transport is added after tax. Net 7,262.85. The 11% employer pension is a company cost, shown separately.",
+  see:"Every number traces back to a rule; use the worked example above."},
+ {ph:"Payroll",t:"Interesting cases",who:"mekdes.payroll",where:"November slips",
+  click:["Hanna Mesfin: promoted, so November uses the new 29,000 salary.","Almaz Tadesse: on maternity leave, so full pay.","Mohammed Ahmed: advance recovery 1,750.","Gashaw Tadesse: uniform deduction 450."],
+  say:"Real-life situations are handled by the rules: promotions, maternity, advance recovery and approved deductions.",
+  see:"Each slip shows the special line."},
+ {ph:"Approve",t:"Validate and approve the batch",who:"mekdes.payroll → yonas.finance",where:"November batch",
+  click:["As Mekdes: Validate Batch.","As Yonas: Approve Batch."],
+  say:"The system checks the batch first: no uncalculated slips and no negative net pay. Then the Finance Manager approves. The person preparing payroll is not the person approving it.",
+  see:"Validation 'Passed', then Approved by Yonas."},
+ {ph:"Approve",t:"Confirm payslips",who:"yonas.finance",where:"Open a payslip → Confirm",
+  click:["Confirm Selam's slip, or any two or three slips.","Open the Accounting Entry field on the slip."],
+  say:"Confirming makes the payslip final. It posts the journal entry and marks the loan installment as paid, both automatically.",
+  see:"State 'Done', a journal entry in the Salaries journal, and the loan installment paid."},
+ {ph:"Approve",t:"A finished month",who:"yonas.finance",where:"Payslips Batches → Salary October 2026 (closed)",
+  click:["Open the closed October batch.","Show it is locked: a closed batch can only be reopened by a Payroll Manager with a written reason."],
+  say:"This is what a completed month looks like: every slip confirmed, posted and locked. The audit trail shows who validated, who approved and who closed it.",
+  see:"Closed; the validated and approved names are recorded."},
+ {ph:"Accounting",t:"The accounting result",who:"yonas.finance",where:"Accounting → Journal Entries, filtered on the Salaries journal",
+  click:["Open one October payslip entry, or group by account."],
+  say:"October posted 45 entries: salary expense 1.09 million, employer pension 104,902, tax payable 278,137, pension payable 171,658, loans recovered 8,760 and net salaries payable 737,187. Finance pays salaries and authorities from these balances.",
+  see:"Debits equal credits; the loan line carries the employee's name."},
+ {ph:"Loans",t:"A loan request from the employee",who:"selam.op",where:"Employees → My Loans & Advances",
+  click:["As Selam, show that she sees only her own loans.","Open her staff loan: custom schedule 2,000 × 2, then 3,000; the October installment is paid."],
+  say:"Employees request loans themselves and see their balance and schedule. They never see other people's data.",
+  see:"Installments tab with October paid; the balance goes down."},
+ {ph:"Loans",t:"The approval chain",who:"hirut.hr → yonas.finance",where:"Payroll → Loans & Advances → Bethlehem Desta's loan",
+  click:["Open the History tab: her manager, Dawit Girma, has already approved it.","HR Approve (hirut.hr).","Finance Approve, then Record Disbursement with a bank reference (yonas.finance).","Shortcut: Liya Abate's loan is already approved and only needs Record Disbursement."],
+  say:"Every loan goes Manager → HR → Finance, and only then is money paid out. Disbursement posts an accounting entry to the staff loan receivable.",
+  see:"Status changes at each step; the History tab records who did what."},
+ {ph:"Loans",t:"Protections",who:"yonas.finance",where:"Loans: Mulu Kassa, Getnet Ayele, Tamrat Bekele",
+  click:["Mulu: the deduction was capped at 20% of net pay, so 1,760 of 2,000, with the rest carried forward.","Getnet: an overdue purchase advance blocks new advances and escalates to Finance.","Tamrat: leaving 30 Nov, so an Exit Settlement recovers up to one third of final wages."],
+  say:"The rules protect both sides: employees are not left with nothing, and the company does not lose track of money owed.",
+  see:"Overdue & Outstanding and Loan Balances show the full picture."},
+ {ph:"Close",t:"Wrap up",who:"any",where:"Payroll → Loans & Advances → Loan Balances",
+  click:["Show the Loan Balances report.","Return to the menu."],
+  say:"To summarise: set up once, approve inputs each month, and the system calculates, checks, posts to accounting and keeps every loan up to date. Each step is approved by the right person and recorded.",
+  see:"Invite questions; use the 'Questions you'll get' section."}
+];
+const stepsEl=document.getElementById('steps'),stage=document.getElementById('stage');
+let cur=0;
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+S.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.id='step-'+i;b.setAttribute('role','tab');
+ b.innerHTML='<span class="ph">'+esc(s.ph)+'</span>'+(i+1)+'. '+esc(s.t);b.onclick=()=>go(i);stepsEl.appendChild(b)});
+function go(i){cur=Math.max(0,Math.min(S.length-1,i));const s=S[cur];
+ [...stepsEl.children].forEach((b,j)=>b.setAttribute('aria-current',j===cur?'true':'false'));
+ stepsEl.children[cur].scrollIntoView({block:'nearest'});
+ stage.innerHTML='<div class="meta"><span>Step '+(cur+1)+' of '+S.length+'</span><span>Signed in as <code>'+esc(s.who)+'</code></span></div>'+
+ '<h3>'+esc(s.t)+'</h3>'+
+ '<div class="blk"><div class="lbl">Go to</div><span class="path">'+esc(s.where)+'</span></div>'+
+ '<div class="blk"><div class="lbl">Click</div><ol>'+s.click.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ol></div>'+
+ '<div class="blk say"><div class="lbl">Say</div><p>“'+esc(s.say)+'”</p></div>'+
+ '<div class="blk"><div class="lbl">Audience should notice</div><p style="margin:0">'+esc(s.see)+'</p></div>'+
+ '<div class="ctrl"><button class="btn" id="prev" type="button">← Back</button><div class="prog"><i style="width:'+((cur+1)/S.length*100)+'%"></i></div><button class="btn primary" id="next" type="button">Next →</button></div>';
+ const p=document.getElementById('prev'),n=document.getElementById('next');p.disabled=cur===0;n.disabled=cur===S.length-1;
+ p.onclick=()=>go(cur-1);n.onclick=()=>go(cur+1);
+ try{localStorage.setItem('ddfsc-demo-step',cur)}catch(e){}}
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;
+ const r=document.getElementById('player').getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;
+ if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
+let start=0;try{start=parseInt(localStorage.getItem('ddfsc-demo-step')||'0',10)||0}catch(e){}
+go(start);
+</script>

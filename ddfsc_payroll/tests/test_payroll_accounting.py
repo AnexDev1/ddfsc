@@ -104,3 +104,34 @@ class TestPayrollAccounting(TransactionCase):
         self.env["hr.payslip.employees"].with_context(active_id=run.id).create(
             {"employee_ids": [(6, 0, [self.employee.id, other.id])]}).compute_sheet()
         self.assertEqual(run.slip_ids.employee_id, other)
+
+    def test_confirm_all_payslips_of_an_approved_batch(self):
+        from odoo.exceptions import UserError
+        self._configure()
+        slip = self._payslip(5)
+        run = self.env["hr.payslip.run"].create({"name": "May batch", "date_start": slip.date_from,
+                                                 "date_end": slip.date_to})
+        slip.payslip_run_id = run
+        with self.assertRaises(UserError):  # not validated and approved yet
+            run.action_confirm_payslips()
+        run.action_validate_batch()
+        run.action_approve_batch()
+        run.action_confirm_payslips()
+        self.assertEqual(slip.state, "done")
+        self.assertEqual(slip.move_id.state, "posted")
+        run.close_payslip_run()
+        self.assertEqual(run.state, "close")
+
+    def test_view_only_loan_menus_hide_new(self):
+        for xmlid in ("loan_overdue_action", "loan_reporting_action", "advance_expense_action",
+                      "loan_settlement_action"):
+            action = self.env.ref("ddfsc_payroll.%s" % xmlid)
+            for view_id, mode in action.views:
+                if mode in ("list", "form"):
+                    arch = self.env[action.res_model].get_views([(view_id, mode)])["views"][mode]["arch"]
+                    self.assertIn('create="0"', arch.replace("'", '"'), "%s %s" % (xmlid, mode))
+        # The request menu keeps its New button.
+        loans = self.env.ref("ddfsc_payroll.loan_action")
+        arch = self.env["ddfsc.employee.loan"].get_views([(False, "list")])["views"]["list"]["arch"]
+        self.assertNotIn('create="0"', arch)
+        self.assertFalse(loans.view_ids)
