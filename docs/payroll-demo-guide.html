@@ -195,7 +195,7 @@ details p{margin:8px 0 0}
   <div class="once"><b>Rules &amp; rates</b><span>Tax bands, pension 7%/11%, overtime 1.5×, salary rules</span></div>
   <div class="once"><b>Policies</b><span>Allowance policies, loan categories, job grades, salary bands, accounts</span></div>
   <div class="once"><b>Employees</b><span>Contract, wage, grade, bank account, working schedule</span></div>
-  <div><b>Monthly inputs</b><span>Approve leave, overtime, allowances, bonuses, loans and salary changes</span></div>
+  <div><b>Monthly inputs</b><span>Approve leave, overtime, allowances, bonuses and salary changes; HR records and approves loans</span></div>
   <div><b>Create the batch</b><span>"Salary November 2026"; generate one payslip per employee</span></div>
   <div><b>Calculate &amp; review</b><span>Compute every slip, then spot-check a few</span></div>
   <div><b>Validate &amp; approve</b><span>System checks the batch; Finance Manager approves</span></div>
@@ -208,9 +208,9 @@ details p{margin:8px 0 0}
 <p>Each person sees only what their job needs, and approvals pass from one person to the next. In the demo you switch users to show this. The test logins and their password are in <code>docs/HR_PAYROLL_TEST_GUIDE.md</code>, section 1.</p>
 <div class="tbl"><table>
   <tr><th>Login</th><th>Person &amp; role</th><th>What you show with it</th></tr>
-  <tr><td><code>selam.op</code></td><td>Selam Tesfaye, machine operator (employee)</td><td>Self-service: her own payslips, <i>My Loans &amp; Advances</i>, leave requests. She cannot see anyone else.</td></tr>
+  <tr><td><code>selam.op</code></td><td>Selam Tesfaye, machine operator (employee)</td><td>Views her own payslips and <i>My Loans &amp; Advances</i> (read-only), and requests leave. She cannot create or change a loan, and cannot see anyone else's.</td></tr>
   <tr><td><code>pasta.op</code></td><td>Hanna Mesfin, shift supervisor (manager)</td><td>First approval for her team's loans and leave</td></tr>
-  <tr><td><code>hirut.hr</code></td><td>Hirut Wolde, HR Manager</td><td>Employees, leave, overtime, allowances, HR approval of loans</td></tr>
+  <tr><td><code>hirut.hr</code></td><td>Hirut Wolde, HR Manager</td><td>Employees, leave, overtime, allowances. Records loans and advances for employees and gives HR approval.</td></tr>
   <tr><td><code>mekdes.payroll</code></td><td>Mekdes Haile, payroll accountant</td><td>Prepares batches and computes payslips</td></tr>
   <tr><td><code>yonas.finance</code></td><td>Yonas Tadesse, Finance Manager</td><td>Approves batches, gives Finance approval on loans, disburses, writes off</td></tr>
 </table></div>
@@ -226,7 +226,7 @@ details p{margin:8px 0 0}
   <tr><td>Employee Allowances</td><td>Request to give one employee an allowance or bonus (housing, bonus…)</td><td>HR creates a request; after Finance approves, it creates the Employee Component automatically</td><td><span class="pill p-yes">Yes</span></td></tr>
   <tr><td>Employee Components</td><td>What actually goes onto payslips: approved allowances and one-off deductions</td><td>Mostly <b>automatic</b> from approved allowances</td><td><span class="pill p-rare">Rarely</span><br><small>Only for a direct deduction or correction, e.g. a lost-uniform charge.</small></td></tr>
   <tr class="grp"><td colspan="4">Loans &amp; Advances</td></tr>
-  <tr><td>Loans &amp; Advances</td><td>All loan and advance requests and their approvals</td><td>The employee (or HR) creates a request</td><td><span class="pill p-yes">Yes</span></td></tr>
+  <tr><td>Loans &amp; Advances</td><td>All loan and advance requests and their approvals</td><td>HR or Payroll records it for the employee. Employees can't create loans.</td><td><span class="pill p-yes">Yes</span><br><small>HR and Payroll only.</small></td></tr>
   <tr><td>Overdue &amp; Outstanding</td><td>The same loans, filtered to those still owed</td><td>A <b>view</b>: nothing is created here</td><td><span class="pill p-no">Not needed</span></td></tr>
   <tr><td>Advance Receipts</td><td>Finance's queue of receipts to review</td><td>Added in the advance itself, on its <i>Receipts</i> tab</td><td><span class="pill p-no">Not needed</span></td></tr>
   <tr><td>Settlements &amp; Write-offs</td><td>Cash repayments, refunds and write-offs</td><td>The <i>Record Settlement</i> button on a loan</td><td><span class="pill p-no">Not needed</span></td></tr>
@@ -255,6 +255,7 @@ details p{margin:8px 0 0}
 <details><summary>Can someone change a payslip by hand?</summary><p>No. Amounts come from rules and approved inputs. To change a slip, fix the input and recompute. Once confirmed, the only correction is a <i>Refund</i>, and the refund itself is posted to accounting.</p></details>
 <details><summary>Can the same person be paid twice in one month?</summary><p>No. The system blocks a second live payslip for the same employee and period, and <i>Generate Payslips</i> skips anyone who already has one.</p></details>
 <details><summary>What if a loan installment is bigger than the person can afford?</summary><p>Each loan category caps deductions at a share of net pay (20% for emergency loans, 30% for staff loans). The rest carries forward. Mulu Kassa's October slip deducted only 1,760 of 2,000.</p></details>
+<details><summary>Can employees request a loan themselves in the system?</summary><p>No, by design. An employee asks HR, and HR (or Payroll) records the loan or advance. The system then checks the category limits and sends it through Manager → HR → Finance approval. Employees can view their own loans, schedules and balances under <i>My Loans &amp; Advances</i>, read-only.</p></details>
 <details><summary>What happens to a loan when someone leaves?</summary><p>The system flags the open balance and reminds HR. An Exit Settlement recovers it from the final pay, up to one third of wages (Labour Proclamation 1156/2019, Art. 59); anything more needs a written override reason. The rest is collected in cash or written off with a second approver.</p></details>
 <details><summary>Does it post to accounting automatically?</summary><p>Yes. Confirming a payslip creates its journal entry in the Salaries journal: salary expense, tax payable, pension payable, loan receivable and salary payable. Loan disbursements and repayments post their own entries too.</p></details>
 <details><summary>Is the tax table hard-coded?</summary><p>No. Bands, pension rates, overtime multiplier and tax-free limits are configuration records with start dates. When the law changes, Finance adds new lines dated from the change; past payslips stay as they were.</p></details>
@@ -365,10 +366,14 @@ const S=[
   click:["Open one October payslip entry, or group by account."],
   say:"October posted 45 entries: salary expense 1.09 million, employer pension 104,902, tax payable 278,137, pension payable 171,658, loans recovered 8,760 and net salaries payable 737,187. Finance pays salaries and authorities from these balances.",
   see:"Debits equal credits; the loan line carries the employee's name."},
- {ph:"Loans",t:"A loan request from the employee",who:"selam.op",where:"Employees → My Loans & Advances",
-  click:["As Selam, show that she sees only her own loans.","Open her staff loan: custom schedule 2,000 × 2, then 3,000; the October installment is paid."],
-  say:"Employees request loans themselves and see their balance and schedule. They never see other people's data.",
-  see:"Installments tab with October paid; the balance goes down."},
+ {ph:"Loans",t:"HR records a loan",who:"hirut.hr",where:"Payroll → Loans & Advances → New",
+  click:["Press New. Pick the employee (e.g. Yared Ayalew), category Staff Loan, amount and term, and the purpose.","Press Propose Equal Installments to build the schedule.","Press Submit to send it for approval.","Shortcut: Yared's loan is already saved as a draft, so just open it and press Submit."],
+  say:"Employees don't type loan requests into the system. They ask HR, and HR records the loan with the category's limits checked automatically. Then it goes for approval.",
+  see:"The amount and term are checked against the category limits; the status moves to Submitted."},
+ {ph:"Loans",t:"What the employee sees",who:"selam.op",where:"Employees → My Loans & Advances",
+  click:["As Selam, show that she sees only her own loan, and there is no New or Edit button.","Open her staff loan: custom schedule 2,000 × 2, then 3,000; the October installment is paid."],
+  say:"Employees can follow their own loan, its approvals, schedule and balance, but they can't create or change anything, and they never see other people's loans.",
+  see:"Read-only screen; Installments tab with October paid."},
  {ph:"Loans",t:"The approval chain",who:"hirut.hr → yonas.finance",where:"Payroll → Loans & Advances → Bethlehem Desta's loan",
   click:["Open the History tab: her manager, Dawit Girma, has already approved it.","HR Approve (hirut.hr).","Finance Approve, then Record Disbursement with a bank reference (yonas.finance).","Shortcut: Liya Abate's loan is already approved and only needs Record Disbursement."],
   say:"Every loan goes Manager → HR → Finance, and only then is money paid out. Disbursement posts an accounting entry to the staff loan receivable.",

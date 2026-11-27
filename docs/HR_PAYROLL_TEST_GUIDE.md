@@ -18,10 +18,10 @@ only links them to their employee.
 
 | Login | Person | What to test with it |
 |---|---|---|
-| `hirut.hr` | Hirut Wolde, HR & Administration Manager | Employees, time off approval, training, appraisals, disciplinary, loan HR approval |
+| `hirut.hr` | Hirut Wolde, HR & Administration Manager | Employees, time off approval, training, appraisals, disciplinary, records loans and advances for employees, loan HR approval |
 | `yonas.finance` | Yonas Tadesse, Finance Manager | Payroll manager, loan Finance approval, write-off second approver, accounting |
 | `mekdes.payroll` | Mekdes Haile, Senior Payroll Accountant | Prepares payroll batches and payslips |
-| `selam.op` | Selam Tesfaye, Pasta Machine Operator | Employee self-service: *My Loans & Advances*, own payslips, time-off requests |
+| `selam.op` | Selam Tesfaye, Pasta Machine Operator | Employee view: *My Loans & Advances* (read-only; she cannot create a loan), own payslips, time-off requests |
 | `pasta.op` | Hanna Mesfin, Pasta Shift Supervisor | Manager approval for her team |
 | `gm` | Tewodros Alemayehu, General Manager | GM approvals (promotions, escalations) |
 
@@ -217,7 +217,7 @@ Every payslip runs these rules in order:
 | Loan | Tamrat Bekele | Disbursed, 20,000 | Leaving 30 Nov; exit settlement (payroll + cash) |
 | Loan | Liya Abate | Approved | Disburse it as Finance (enter the bank reference) |
 | Loan | Bethlehem Desta | Waiting for the manager | Approve it through manager → HR → Finance |
-| Loan | Yared Ayalew | Draft | Submit it as the employee |
+| Loan | Yared Ayalew | Draft | HR recorded it; submit it as `hirut.hr` |
 | Loan | Biruk Mengistu | Rejected | Rejection reason recorded |
 | Advance | Rahel Tesfaye | Partially settled | Receipts: one approved, one waiting for review |
 | Advance | Getnet Ayele | **Overdue**, 8,500 open | Blocks new advances; reminders and escalation |
@@ -261,8 +261,8 @@ Each payslip shows its entry in the *Accounting Entry* field.
 
 ## 11. Suggested end-to-end test order
 
-1. Sign in as `selam.op` and request a purchase advance. Approve it as her manager, HR and Finance, then disburse it.
-2. Upload a receipt as Selam. Approve it as Finance and watch the balance go down.
+1. As `hirut.hr`, record a purchase advance for Selam Tesfaye (Payroll → Loans & Advances → New) and submit it. Approve it as her manager, HR and Finance, then disburse it. Sign in as `selam.op` to see it under *My Loans & Advances*, read-only.
+2. As `hirut.hr`, add Selam's receipt on the advance's *Receipts* tab and submit it. Approve it as Finance and watch the balance go down.
 3. As `hirut.hr`, approve the pending leave requests and overtime, and the pending bonus.
 4. As `mekdes.payroll`, recompute the November batch. As `yonas.finance`, confirm, validate and close it.
 5. Check the Loan Balances report, and the payslip journal entries in Accounting → Salaries journal.
