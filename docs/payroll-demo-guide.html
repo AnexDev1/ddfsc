@@ -199,7 +199,7 @@ details p{margin:8px 0 0}
   <div><b>Create the batch</b><span>"Salary November 2026"; generate one payslip per employee</span></div>
   <div><b>Calculate &amp; review</b><span>Compute every slip, then spot-check a few</span></div>
   <div><b>Validate &amp; approve</b><span>System checks the batch; Finance Manager approves</span></div>
-  <div><b>Confirm &amp; close</b><span>Each slip posts to accounting, loan installments are marked paid, then the batch is locked</span></div>
+  <div><b>Confirm &amp; close</b><span>One button confirms every slip: each posts to accounting and marks loan installments paid. Then the batch is locked.</span></div>
   <div><b>Pay &amp; report</b><span>Bank pays salary payable; tax and pension are paid to the authorities</span></div>
 </div>
 <div class="note"><b>Why the order matters:</b> anything approved <i>after</i> a slip is computed is missing from it. If you approve something late, open the slip (or the batch) and calculate again. Once a slip is confirmed it is final. To correct it, use <i>Refund</i> and make a new one.</div>
@@ -239,7 +239,7 @@ details p{margin:8px 0 0}
   <tr><td>Allowance Policies, Component Types, Loan &amp; Advance Categories, Job Grades, Salary Bands</td><td>Company policies</td><td>Finance/HR create them</td><td><span class="pill p-yes">Yes</span><br><small>At setup, or when policy changes.</small></td></tr>
 </table></div>
 <p><b>Inside forms</b>, the payslip's <i>Salary Computation</i>, <i>Worked Days</i> and <i>Inputs</i> lines and the loan's <i>Transactions</i> tab are all filled by the system. A loan's <i>Installments</i> come from <i>Propose Equal Installments</i>, or you type them in for a custom plan.</p>
-<div class="note"><b>If someone asks "why is there a New button here?":</b> "That button comes from the standard Odoo screen. In our process these records are created by the workflow, and we can hide it on the view-only pages." Hiding it on the four "Not needed" pages is a small change if you want it before the demo.</div>
+<div class="note"><b>Already done:</b> the four "Not needed" pages no longer show a New button. If someone asks why Employee Payslips still has one, say: "It's for the rare off-cycle payslip, such as final pay for someone leaving. Monthly payslips always come from the batch, and the system refuses a second payslip for the same month."</div>
 
 <h2 id="demo">Demo script</h2>
 <p>Step through it with <b>Next</b>, or use the left/right arrow keys. Each step tells you where to click, what to say, and what the audience should notice. Practise it once tonight.</p>
@@ -264,7 +264,8 @@ details p{margin:8px 0 0}
 <div class="tbl"><table>
   <tr><th>You see</th><th>It means</th><th>Do this</th></tr>
   <tr><td>"Validate the payroll batch successfully before approving it"</td><td>Approve was pressed before Validate</td><td>Press <i>Validate Batch</i> first</td></tr>
-  <tr><td>"All payslips must be confirmed before closing the batch"</td><td>Some slips are still "Waiting"</td><td>Confirm the remaining slips, or show the closed October batch instead</td></tr>
+  <tr><td>"All payslips must be confirmed before closing the batch"</td><td>Some slips are still "Waiting"</td><td>Press <i>Confirm Payslips</i> on the batch first</td></tr>
+  <tr><td>No <i>Confirm Payslips</i> button</td><td>The batch is not approved yet, or you're not the Finance Manager</td><td><i>Validate Batch</i>, then <i>Approve Batch</i> as <code>yonas.finance</code></td></tr>
   <tr><td>"… already has a payslip for this period"</td><td>The duplicate-payslip guard is working</td><td>Say "this is the protection against paying someone twice"</td></tr>
   <tr><td>A change you approved isn't on the slip</td><td>The slip was computed before the approval</td><td>Open the slip → <i>Compute Sheet</i></td></tr>
   <tr><td>A button is missing</td><td>You're signed in as someone without that permission</td><td>Switch to the right login (see <a href="#people">Who does what</a>). This is itself a good point to make.</td></tr>
@@ -352,10 +353,10 @@ const S=[
   click:["As Mekdes: Validate Batch.","As Yonas: Approve Batch."],
   say:"The system checks the batch first: no uncalculated slips and no negative net pay. Then the Finance Manager approves. The person preparing payroll is not the person approving it.",
   see:"Validation 'Passed', then Approved by Yonas."},
- {ph:"Approve",t:"Confirm payslips",who:"yonas.finance",where:"Open a payslip → Confirm",
-  click:["Confirm Selam's slip, or any two or three slips.","Open the Accounting Entry field on the slip."],
-  say:"Confirming makes the payslip final. It posts the journal entry and marks the loan installment as paid, both automatically.",
-  see:"State 'Done', a journal entry in the Salaries journal, and the loan installment paid."},
+ {ph:"Approve",t:"Confirm payslips and close",who:"yonas.finance",where:"November batch → Confirm Payslips",
+  click:["Press Confirm Payslips and accept the warning. All calculated slips are confirmed at once.","Open any slip and show its Accounting Entry field.","Press Close Batch."],
+  say:"Confirming makes the payslips final. Each one posts its journal entry and marks its loan installment as paid, automatically. Then we close the batch so nobody can change the month.",
+  see:"Batch Progress shows every slip as Done, each slip has a journal entry, and the batch is Closed."},
  {ph:"Approve",t:"A finished month",who:"yonas.finance",where:"Payslips Batches → Salary October 2026 (closed)",
   click:["Open the closed October batch.","Show it is locked: a closed batch can only be reopened by a Payroll Manager with a written reason."],
   say:"This is what a completed month looks like: every slip confirmed, posted and locked. The audit trail shows who validated, who approved and who closed it.",
